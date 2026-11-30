@@ -6,9 +6,9 @@
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h2>My IPCR</h2>
     <div>
-        {% if ipcr.template and is_target_phase and ipcr.status == 'Draft' %}
+        {% if ipcr.template and is_target_phase and ipcr.status in 'Draft,Returned' %}
             <a href="{% url 'core:add_ipcr_row' ipcr.id %}" class="btn btn-primary me-2">+ Add Target</a>
-            <a href="{% url 'core:prepare_submission' ipcr.id %}" class="btn btn-success">Prepare Submission</a> <!-- CHANGED -->
+            <a href="{% url 'core:prepare_submission' ipcr.id %}" class="btn btn-success">Prepare Submission</a>
         {% elif ipcr.status == 'Target Approved' %}
             <a href="{% url 'core:submit_accomplishment' ipcr.id %}" class="btn btn-success" onclick="return confirm('Submit Accomplishments?');">Submit Accomplishments</a>
         {% endif %}
@@ -60,12 +60,28 @@
             </div>
         {% else %}
             <p><strong>Template:</strong> {{ ipcr.template.name }}</p>
+        {% if ipcr.status == 'Returned' %}
+            <div class="alert alert-danger">
+                <strong>Action Required:</strong> Your IPCR was returned for revision. Please make the necessary changes and resubmit.
+            </div>
+        {% endif %}
+
+        {% if ipcr.template %}
+            <p><strong>Template:</strong> {{ ipcr.template.name }}</p>
+        {% if ipcr.status == 'Returned' %}
+            <div class="alert alert-danger">
+                <strong>Action Required:</strong> Your IPCR was returned for revision. Please make the necessary changes and resubmit.
+            </div>
+        {% endif %}
+
+        {% if ipcr.template %}
+            <p><strong>Template:</strong> {{ ipcr.template.name }}</p>
             {% if is_target_phase %}
                 <div class="alert alert-success">The <strong>Target Phase</strong> is currently open.</div>
             {% elif is_accomplishment_phase %}
                 <div class="alert alert-warning">The <strong>Accomplishment Phase</strong> is currently open.</div>
             {% else %}
-                <div class="alert alert-danger">No active phase right now.</div>
+                <div class="alert alert-secondary">No active phase right now.</div>
             {% endif %}
         {% endif %}
     </div>

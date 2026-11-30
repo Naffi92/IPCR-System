@@ -69,17 +69,17 @@
 
 {% if ipcr.status == 'Target Submitted' %}
 <div class="card shadow-sm">
-    <div class="card-body">
-        <form method="post">
+    <div class="card-body text-center">
+        <form method="post" id="approvalForm">
             {% csrf_token %}
-            <div class="mb-3">
-                <label class="form-label fw-bold">Rater's Comments / Reason for Return (Optional if Approving, Required if Returning)</label>
-                <textarea name="rater_comments" class="form-control" rows="3" placeholder="Explain what the Ratee needs to revise..."></textarea>
-            </div>
-            <div class="text-center mt-3">
-                <button type="submit" name="action" value="approve" class="btn btn-success btn-lg me-3" onclick="return confirm('Approve these targets? This will unlock the Accomplishment Phase for the employee.');">Approve Targets</button>
-                <button type="submit" name="action" value="return" class="btn btn-danger btn-lg" onclick="return confirm('Return these targets to the employee for revision?');">Return for Revision</button>
-            </div>
+            <input type="hidden" name="rater_comments" id="modalRaterComments">
+            
+            <button type="submit" name="action" value="approve" class="btn btn-success btn-lg me-3" onclick="return confirm('Approve these targets? This will unlock the Accomplishment Phase for the employee.');">Approve Targets</button>
+            
+            <!-- Button triggers the Modal -->
+            <button type="button" class="btn btn-danger btn-lg" data-bs-toggle="modal" data-bs-target="#returnModal">
+                Return for Revision
+            </button>
         </form>
     </div>
 </div>
@@ -93,3 +93,44 @@
 </div>
 {% endif %}
 {% endblock %}
+
+<!-- Return Modal -->
+<div class="modal fade" id="returnModal" tabindex="-1" aria-labelledby="returnModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+                <h5 class="modal-title" id="returnModalLabel">Return for Revision</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <p>Please provide a reason so the Ratee knows what to fix:</p>
+                <textarea id="raterCommentsInput" class="form-control" rows="4" required placeholder="e.g., Please add more KPIs under KRA 1."></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-danger" onclick="submitReturn()">Confirm Return</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function submitReturn() {
+        const comments = document.getElementById('raterCommentsInput').value;
+        if (!comments.trim()) {
+            alert('You must provide a reason for returning the IPCR.');
+            return;
+        }
+        document.getElementById('modalRaterComments').value = comments;
+        
+        // Create a hidden input for the action
+        const actionInput = document.createElement('input');
+        actionInput.type = 'hidden';
+        actionInput.name = 'action';
+        actionInput.value = 'return';
+        
+        const form = document.getElementById('approvalForm');
+        form.appendChild(actionInput);
+        form.submit();
+    }
+</script>
