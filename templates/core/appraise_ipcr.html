@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Appraise IPCR{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>Appraise: {{ ipcr.employee.user.get_full_name|default:ipcr.employee.user.username }}</h2>
+    <a href="{% url 'core:rater_dashboard' %}" class="btn btn-secondary">&larr; Back to Dashboard</a>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <p><strong>Rating Period:</strong> {{ ipcr.rating_period.name }}</p>
+        <p><strong>Status:</strong> <span class="badge bg-primary">{{ ipcr.status }}</span></p>
+    </div>
+</div>
+
+<form method="post">
+    {% csrf_token %}
+    <div class="card shadow-sm mb-4">
+        <div class="card-body p-0">
+            <table class="table table-bordered mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th width="25%">Target (MFO)</th>
+                        <th width="25%">Actual Accomplishment</th>
+                        {% for col in rater_columns %}
+                            <th>{{ col.name }}</th>
+                        {% endfor %}
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in rows %}
+                    <tr>
+                        <td>{{ row.dynamic_data.MFO|default:"-" }}</td>
+                        <td>{{ row.dynamic_data.Actual|default:"-" }}</td>
+                        {% for col in rater_columns %}
+                            <td>
+                                {% if col.data_type == 'Rating' %}
+                                    <input type="number" name="row_{{ row.id }}_col_{{ col.id }}" class="form-control form-control-sm" min="1" max="5" required>
+                                {% else %}
+                                    <input type="text" name="row_{{ row.id }}_col_{{ col.id }}" class="form-control form-control-sm">
+                                {% endif %}
+                            </td>
+                        {% endfor %}
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    
+    <div class="text-center mb-5">
+        <button type="submit" class="btn btn-success btn-lg px-5" onclick="return confirm('Finalize and calculate scores? This cannot be undone.');">Save & Calculate Final Rating</button>
+    </div>
+</form>
+{% endblock %}

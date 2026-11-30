@@ -59,4 +59,8 @@ urlpatterns = [
     path('rater/', views.rater_dashboard, name='rater_dashboard'),
     path('rater/review/<int:ipcr_id>/', views.review_targets, name='review_targets'),
 
+    path('my-ipcr/<int:ipcr_id>/submit-accomplishment/', views.submit_accomplishment, name='submit_accomplishment'),
+    path('rater/appraise/<int:ipcr_id>/', views.appraise_ipcr, name='appraise_ipcr'),
+
+    path('my-ipcr/<int:ipcr_id>/prepare-submission/', views.prepare_submission, name='prepare_submission'),
 ]

@@ -7,35 +7,33 @@
 </div>
 
 <div class="card shadow-sm mb-4">
-    <div class="card-header bg-primary text-white">
-        Pending Target Approvals
+    <div class="card-header bg-success text-white">
+        Pending Appraisals (Ready for Scoring)
     </div>
     <div class="card-body">
-        {% if pending_ipcrs %}
+        {% if pending_appraisals %}
             <table class="table table-hover">
                 <thead>
                     <tr>
                         <th>Employee</th>
                         <th>Rating Period</th>
-                        <th>Submitted At</th>
                         <th>Action</th>
                     </tr>
                 </thead>
                 <tbody>
-                    {% for ipcr in pending_ipcrs %}
+                    {% for ipcr in pending_appraisals %}
                     <tr>
                         <td>{{ ipcr.employee.user.get_full_name|default:ipcr.employee.user.username }}</td>
                         <td>{{ ipcr.rating_period.name }}</td>
-                        <td>{{ ipcr.updated_at|date:"M d, Y H:i" }}</td>
                         <td>
-                            <a href="{% url 'core:review_targets' ipcr.id %}" class="btn btn-sm btn-primary">Review Targets</a>
+                            <a href="{% url 'core:appraise_ipcr' ipcr.id %}" class="btn btn-sm btn-success">Appraise (Q/E/T)</a> <!-- ADD THIS -->
                         </td>
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
         {% else %}
-            <p class="text-muted mb-0">You have no pending target approvals.</p>
+            <p class="text-muted mb-0">No pending appraisals.</p>
         {% endif %}
     </div>
 </div>

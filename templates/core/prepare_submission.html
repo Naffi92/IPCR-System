@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Assign Signatories{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>Assign Immediate Supervisor</h2>
+    <a href="{% url 'core:my_ipcr' %}?period={{ ipcr.rating_period.id }}" class="btn btn-secondary">&larr; Back to My IPCR</a>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <p>Please assign the Immediate Supervisor (Approved By) who will review your targets based on the University Signatories Guide.</p>
+        
+        <form method="post">
+            {% csrf_token %}
+            
+            <div class="mb-3">
+                <label class="form-label fw-bold">Immediate Supervisor (Approved By) <span class="text-danger">*</span></label>
+                <select name="target_approver" class="form-select" required>
+                    <option value="">-- Select Immediate Supervisor --</option>
+                    {% for emp in employees %}
+                        <option value="{{ emp.id }}">{{ emp.user.get_full_name }} ({{ emp.position.name }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="alert alert-info">
+                <strong>Note:</strong> Once submitted, you cannot edit your targets. They will be locked and sent to the Immediate Supervisor for approval.
+            </div>
+
+            <button type="submit" class="btn btn-success btn-lg w-100" onclick="return confirm('Are you sure you want to submit?');">Submit to Supervisor</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

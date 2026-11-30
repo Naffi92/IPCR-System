@@ -1,3 +1,4 @@
+from django.core.serializers import python
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
@@ -435,21 +436,29 @@ def edit_ipcr_row(request, row_id):
     row = get_object_or_404(IPCRRow, id=row_id, ipcr__employee=request.user.employee)
     ipcr = row.ipcr
     
-    if ipcr.status not in ['Draft', 'Returned']:
-        messages.error(request, "You cannot edit targets after submission.")
+    if ipcr.status not in ['Draft', 'Returned', 'Target Approved']:
+        messages.error(request, "You cannot edit targets right now.")
         return redirect(f"{reverse('core:my_ipcr')}?period={ipcr.rating_period.id}")
 
-    all_columns = ipcr.template.columns.filter(phase_availability__in=['Target', 'Both']).order_by('order')
+    # Dynamic column filtering
+    if ipcr.status in ['Draft', 'Returned']:
+        # Ratee only sees Target columns during Draft phase
+        all_columns = ipcr.template.columns.filter(phase_availability__in=['Target', 'Both']).order_by('order')
+    else:
+        # Ratee sees Accomplishment columns during Accomplishment phase
+        all_columns = ipcr.template.columns.filter(phase_availability__in=['Accomplishment', 'Both']).order_by('order')
 
     if request.method == 'POST':
         dynamic_data = row.dynamic_data
         for col in all_columns:
-            val = request.POST.get(f'col_{col.id}')
-            if val:
-                dynamic_data[col.name] = val
+            # SECURITY: Prevent Ratee from submitting Rater columns
+            if col.input_by_role == 'Ratee': 
+                val = request.POST.get(f'col_{col.id}')
+                if val:
+                    dynamic_data[col.name] = val
         row.dynamic_data = dynamic_data
         row.save()
-        messages.success(request, "Target updated successfully.")
+        messages.success(request, "Data updated successfully.")
         return redirect(f"{reverse('core:my_ipcr')}?period={ipcr.rating_period.id}")
 
     context = {
@@ -463,27 +472,39 @@ def edit_ipcr_row(request, row_id):
 
 @role_required('Rater', 'HRMO')
 def rater_dashboard(request):
-    """View for the Rater to see IPCRs submitted to them."""
     try:
         employee = request.user.employee
     except ObjectDoesNotExist:
         messages.error(request, "Your account is not linked to an Employee profile.")
         return redirect('core:home')
 
-    # Get IPCRs where this user is the target_approver
+    # Fetch IPCRs assigned to this employee
     pending_ipcrs = IPCR.objects.filter(
         target_approver=employee, 
         status__in=['Target Submitted']
     ).order_by('-updated_at')
     
-    # Get history of approved/returned ones
+    pending_appraisals = IPCR.objects.filter(
+        target_approver=employee, 
+        status__in=['Accomplishment Submitted']
+    ).order_by('-updated_at')
+
     history_ipcrs = IPCR.objects.filter(
         target_approver=employee, 
-        status__in=['Target Approved', 'Returned', 'Accomplishment Submitted', 'Final Approved']
+        status__in=['Target Approved', 'Returned', 'Final Approved']
     ).order_by('-updated_at')
+
+    # DEBUG: Print to terminal so we can see what's happening
+    print(f"--- RATER DASHBOARD ---")
+    print(f"Rater: {employee.user.username} (Employee ID: {employee.id})")
+    print(f"Pending Targets: {pending_ipcrs.count()}")
+    print(f"Pending Appraisals: {pending_appraisals.count()}")
+    for ipcr in pending_ipcrs:
+        print(f"Found IPCR: {ipcr.id} for {ipcr.employee.user.username} with approver ID {ipcr.target_approver.id}")
 
     context = {
         'pending_ipcrs': pending_ipcrs,
+        'pending_appraisals': pending_appraisals,
         'history_ipcrs': history_ipcrs,
     }
     return render(request, 'core/rater_dashboard.html', context)
@@ -520,3 +541,100 @@ def review_targets(request, ipcr_id):
         'rows': rows,
     }
     return render(request, 'core/review_targets.html', context)
+
+@login_required
+def submit_accomplishment(request, ipcr_id):
+    ipcr = get_object_or_404(IPCR, id=ipcr_id, employee=request.user.employee)
+    
+    if ipcr.status != 'Target Approved':
+        messages.error(request, "This IPCR is not in the Accomplishment Phase.")
+        return redirect(f"{reverse('core:my_ipcr')}?period={ipcr.rating_period.id}")
+
+    ipcr.status = 'Accomplishment Submitted'
+    ipcr.save()
+    messages.success(request, "Accomplishments submitted to your Rater for scoring.")
+    return redirect(f"{reverse('core:my_ipcr')}?period={ipcr.rating_period.id}")
+
+@role_required('Rater', 'HRMO')
+def appraise_ipcr(request, ipcr_id):
+    ipcr = get_object_or_404(IPCR, id=ipcr_id, target_approver=request.user.employee)
+    
+    if ipcr.status != 'Accomplishment Submitted':
+        messages.warning(request, "This IPCR is not ready for appraisal.")
+        return redirect('core:rater_dashboard')
+
+    rows = ipcr.rows.all().order_by('kra__goal__category__order', 'kra__goal__order', 'kra__order')
+    
+    # Get all columns that need Rater input
+    rater_columns = ipcr.template.columns.filter(input_by_role='Rater', phase_availability__in=['Accomplishment', 'Both']).order_by('order')
+
+    if request.method == 'POST':
+        # Save the Q/E/T scores to the JSON
+        for row in rows:
+            dynamic_data = row.dynamic_data
+            for col in rater_columns:
+                val = request.POST.get(f'row_{row.id}_col_{col.id}')
+                if val:
+                    dynamic_data[col.name] = val
+            row.dynamic_data = dynamic_data
+            row.save()
+
+        # --- THE MATH ENGINE ---
+        # (Simplified version for now: calculate the overall average, we will refine this later)
+        total_score = 0
+        count = 0
+        for row in rows:
+            row_scores = [float(row.dynamic_data[col.name]) for col in rater_columns if col.data_type == 'Rating' and col.name in row.dynamic_data]
+            if row_scores:
+                total_score += sum(row_scores) / len(row_scores)
+                count += 1
+        
+        if count > 0:
+            final_rating = round(total_score / count, 2)
+            # Store the final rating in the IPCR model (we'll add a field for this later)
+            # For now, we'll just mark it as Final Approved
+            ipcr.status = 'Final Approved'
+            ipcr.save()
+            messages.success(request, f"Appraisal saved. Final Rating: {final_rating}")
+        else:
+            messages.error(request, "No scores were entered.")
+            
+        return redirect('core:rater_dashboard')
+
+    context = {
+        'ipcr': ipcr,
+        'rows': rows,
+        'rater_columns': rater_columns,
+    }
+    return render(request, 'core/appraise_ipcr.html', context)
+
+@login_required
+def prepare_submission(request, ipcr_id):
+    ipcr = get_object_or_404(IPCR, id=ipcr_id, employee=request.user.employee)
+    
+    if ipcr.status != 'Draft':
+        messages.error(request, "This IPCR is not ready for submission.")
+        return redirect(f"{reverse('core:my_ipcr')}?period={ipcr.rating_period.id}")
+
+    # Fetch ONLY employees who are in the 'Rater' or 'HRMO' group
+    employees = Employee.objects.filter(user__groups__name__in=['Rater', 'HRMO']).exclude(id=request.user.employee.id)
+
+    if request.method == 'POST':
+        target_approver_id = request.POST.get('target_approver')
+        
+        if not target_approver_id:
+            messages.error(request, "You must select an Immediate Supervisor.")
+            return redirect('core:prepare_submission', ipcr_id=ipcr.id)
+
+        ipcr.target_approver = Employee.objects.get(id=target_approver_id)
+        ipcr.status = 'Target Submitted'
+        ipcr.save()
+        
+        messages.success(request, f"Your IPCR has been submitted to {ipcr.target_approver.user.get_full_name()}.")
+        return redirect(f"{reverse('core:my_ipcr')}?period={ipcr.rating_period.id}")
+
+    context = {
+        'ipcr': ipcr,
+        'employees': employees,
+    }
+    return render(request, 'core/prepare_submission.html', context)

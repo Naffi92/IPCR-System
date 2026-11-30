@@ -15,7 +15,16 @@
             {% for col in all_columns %}
                 <div class="mb-3">
                     <label class="form-label fw-bold">{{ col.name }}</label>
-                    <textarea name="col_{{ col.id }}" class="form-control" rows="2" {% if col.is_required %}required{% endif %}>{% with val=row.dynamic_data|default_if_none:'' %}{{ val|get_item:col.name|default:"" }}{% endwith %}</textarea>
+                    
+                    {% if col.input_by_role == 'Rater' %}
+                        <input type="text" class="form-control" value="{{ row.dynamic_data|get_item:col.name|default:'' }}" disabled placeholder="Reserved for Rater">
+                    {% else %}
+                        {% if col.data_type == 'Rating' %}
+                            <input type="number" name="col_{{ col.id }}" class="form-control" min="1" max="5" value="{{ row.dynamic_data|get_item:col.name|default:'' }}">
+                        {% else %}
+                            <textarea name="col_{{ col.id }}" class="form-control" rows="2" {% if col.is_required %}required{% endif %}>{{ row.dynamic_data|get_item:col.name|default:"" }}</textarea>
+                        {% endif %}
+                    {% endif %}
                 </div>
             {% endfor %}
             <button type="submit" class="btn btn-primary mt-3">Update Target</button>

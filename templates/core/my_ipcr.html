@@ -8,7 +8,9 @@
     <div>
         {% if ipcr.template and is_target_phase and ipcr.status == 'Draft' %}
             <a href="{% url 'core:add_ipcr_row' ipcr.id %}" class="btn btn-primary me-2">+ Add Target</a>
-            <a href="{% url 'core:submit_target' ipcr.id %}" class="btn btn-success" onclick="return confirm('Are you sure? You cannot edit your targets after submitting.');">Submit Targets</a>
+            <a href="{% url 'core:prepare_submission' ipcr.id %}" class="btn btn-success">Prepare Submission</a> <!-- CHANGED -->
+        {% elif ipcr.status == 'Target Approved' %}
+            <a href="{% url 'core:submit_accomplishment' ipcr.id %}" class="btn btn-success" onclick="return confirm('Submit Accomplishments?');">Submit Accomplishments</a>
         {% endif %}
     </div>
 </div>
@@ -77,7 +79,7 @@
                                 <th>{{ col.name }}</th>
                             {% endif %}
                         {% endfor %}
-                        {% if ipcr.status == 'Draft' or ipcr.status == 'Returned' %}
+                        {% if ipcr.status in 'Draft,Returned,Target Approved' %}
                             <th width="10%">Actions</th>
                         {% endif %}
                     </tr>
@@ -117,7 +119,7 @@
                                                 </td>
                                             {% endif %}
                                         {% endfor %}
-                                        {% if ipcr.status == 'Draft' or ipcr.status == 'Returned' %}
+                                        {% if ipcr.status in 'Draft,Returned,Target Approved' %}
                                             <td class="text-center">
                                                 <a href="{% url 'core:edit_ipcr_row' row.id %}" class="btn btn-sm btn-outline-primary py-0">Edit</a>
                                                 <form method="post" action="{% url 'core:delete_ipcr_row' row.id %}" class="d-inline" onsubmit="return confirm('Delete?');">
