@@ -67,13 +67,29 @@
     </div>
 </div>
 
+{% if ipcr.status == 'Target Submitted' %}
 <div class="card shadow-sm">
-    <div class="card-body text-center">
+    <div class="card-body">
         <form method="post">
             {% csrf_token %}
-            <button type="submit" name="action" value="approve" class="btn btn-success btn-lg me-3" onclick="return confirm('Approve these targets? This will unlock the Accomplishment Phase for the employee.');">Approve Targets</button>
-            <button type="submit" name="action" value="return" class="btn btn-danger btn-lg" onclick="return confirm('Return these targets to the employee for revision?');">Return for Revision</button>
+            <div class="mb-3">
+                <label class="form-label fw-bold">Rater's Comments / Reason for Return (Optional if Approving, Required if Returning)</label>
+                <textarea name="rater_comments" class="form-control" rows="3" placeholder="Explain what the Ratee needs to revise..."></textarea>
+            </div>
+            <div class="text-center mt-3">
+                <button type="submit" name="action" value="approve" class="btn btn-success btn-lg me-3" onclick="return confirm('Approve these targets? This will unlock the Accomplishment Phase for the employee.');">Approve Targets</button>
+                <button type="submit" name="action" value="return" class="btn btn-danger btn-lg" onclick="return confirm('Return these targets to the employee for revision?');">Return for Revision</button>
+            </div>
         </form>
     </div>
 </div>
+{% else %}
+<div class="alert alert-info text-center">
+    <strong>Status:</strong> {{ ipcr.status }} <br>
+    This IPCR is no longer pending approval. You are viewing it in read-only mode.
+    {% if ipcr.rater_comments %}
+        <br><br><strong>Rater's Comments:</strong> {{ ipcr.rater_comments }}
+    {% endif %}
+</div>
+{% endif %}
 {% endblock %}

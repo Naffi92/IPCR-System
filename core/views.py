@@ -512,29 +512,31 @@ def rater_dashboard(request):
 
 @role_required('Rater', 'HRMO')
 def review_targets(request, ipcr_id):
-    """View for the Rater to approve or return the Ratee's targets."""
     ipcr = get_object_or_404(IPCR, id=ipcr_id, target_approver=request.user.employee)
     
-    if ipcr.status != 'Target Submitted':
-        messages.warning(request, "This IPCR is not pending target approval.")
+    # Only process POST actions if the IPCR is actually pending
+    if request.method == 'POST':
+        if ipcr.status != 'Target Submitted':
+            messages.warning(request, "This IPCR is no longer pending approval.")
+            return redirect('core:rater_dashboard')
+
+        action = request.POST.get('action')
+        if action == 'approve':
+            ipcr.status = 'Target Approved'
+            ipcr.rater_comments = request.POST.get('rater_comments', '')
+            ipcr.save()
+            messages.success(request, f"Targets for {ipcr.employee.user.get_full_name()} approved. Accomplishment Phase is now open for them.")
+        elif action == 'return':
+            ipcr.status = 'Returned'
+            ipcr.rater_comments = request.POST.get('rater_comments', '')
+            ipcr.save()
+            messages.warning(request, f"Targets for {ipcr.employee.user.get_full_name()} returned for revision.")
+        
         return redirect('core:rater_dashboard')
 
     rows = ipcr.rows.all().order_by(
         'kra__goal__category__order', 'kra__goal__order', 'kra__order'
     )
-
-    if request.method == 'POST':
-        action = request.POST.get('action')
-        if action == 'approve':
-            ipcr.status = 'Target Approved'
-            ipcr.save()
-            messages.success(request, f"Targets for {ipcr.employee.user.get_full_name()} approved. Accomplishment Phase is now open for them.")
-        elif action == 'return':
-            ipcr.status = 'Returned'
-            ipcr.save()
-            messages.warning(request, f"Targets for {ipcr.employee.user.get_full_name()} returned for revision.")
-        
-        return redirect('core:rater_dashboard')
 
     context = {
         'ipcr': ipcr,

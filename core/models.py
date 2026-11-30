@@ -178,6 +178,7 @@ class IPCR(BaseDocument):
     target_approver = models.ForeignKey(Employee, on_delete=models.SET_NULL, null=True, blank=True, related_name='target_approvals')
     assessed_by = models.ForeignKey(Employee, on_delete=models.SET_NULL, null=True, blank=True, related_name='assessments')
     final_rater = models.ForeignKey(Employee, on_delete=models.SET_NULL, null=True, blank=True, related_name='final_ratings')
+    rater_comments = models.TextField(blank=True, null=True) # <-- ADD THIS LINE
 
 class IPCRRow(models.Model):
     """Represents a single row of output/KPI in the IPCR"""

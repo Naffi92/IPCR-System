@@ -38,6 +38,12 @@
 <div class="card shadow-sm mb-4">
     <div class="card-body">
         <p><strong>Status:</strong> <span class="badge bg-primary">{{ ipcr.status }}</span></p>
+        {% if ipcr.status == 'Returned' and ipcr.rater_comments %}
+            <div class="alert alert-warning mt-3">
+                <strong>Reason for Return:</strong><br>
+                {{ ipcr.rater_comments }}
+            </div>
+        {% endif %}
         
         {% if template_form %}
             <div class="alert alert-warning mt-3">
