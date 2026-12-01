@@ -157,10 +157,10 @@ class BaseDocument(models.Model):
         ('Target Submitted', 'Target Submitted'),
         ('Target Approved', 'Target Approved'),
         ('Mid-Year Review', 'Mid-Year Review'),
+        ('Returned', 'Target Returned for Revision'),
         ('Accomplishment Submitted', 'Accomplishment Submitted'),
-        ('Rater Scored', 'Rater Scored'),
+        ('Accomplishment Returned', 'Accomplishment Returned for Revision'), # <-- ADD THIS
         ('Final Approved', 'Final Approved'),
-        ('Returned', 'Returned for Revision')
     ]
     rating_period = models.ForeignKey(RatingPeriod, on_delete=models.CASCADE)
     status = models.CharField(max_length=30, choices=STATUS_CHOICES, default='Draft')

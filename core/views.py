@@ -305,6 +305,7 @@ def my_ipcr(request):
         'is_accomplishment_phase': is_accomplishment_phase,
         'template_form': template_form,
         'rows': rows,
+        'all_columns': ipcr.template.columns.all().order_by('order'), # <-- ADD THIS
     }
     return render(request, 'core/my_ipcr.html', context)
 
@@ -552,7 +553,7 @@ def review_targets(request, ipcr_id):
 def submit_accomplishment(request, ipcr_id):
     ipcr = get_object_or_404(IPCR, id=ipcr_id, employee=request.user.employee)
     
-    if ipcr.status != 'Target Approved':
+    if ipcr.status not in ['Target Approved', 'Accomplishment Returned']:
         messages.error(request, "This IPCR is not in the Accomplishment Phase.")
         return redirect(f"{reverse('core:my_ipcr')}?period={ipcr.rating_period.id}")
 
@@ -570,12 +571,20 @@ def appraise_ipcr(request, ipcr_id):
         return redirect('core:rater_dashboard')
 
     rows = ipcr.rows.all().order_by('kra__goal__category__order', 'kra__goal__order', 'kra__order')
-    
-    # Get all columns that need Rater input
-    rater_columns = ipcr.template.columns.filter(input_by_role='Rater', phase_availability__in=['Accomplishment', 'Both']).order_by('order')
+    all_columns = ipcr.template.columns.all().order_by('order')
+    rater_columns = all_columns.filter(input_by_role='Rater', phase_availability__in=['Accomplishment', 'Both'])
 
     if request.method == 'POST':
-        # Save the Q/E/T scores to the JSON
+        action = request.POST.get('action')
+        
+        if action == 'return':
+            ipcr.status = 'Accomplishment Returned'
+            ipcr.rater_comments = request.POST.get('rater_comments', '')
+            ipcr.save()
+            messages.warning(request, "Accomplishments returned to the Ratee for revision.")
+            return redirect('core:rater_dashboard')
+
+        # Process Appraisal
         for row in rows:
             dynamic_data = row.dynamic_data
             for col in rater_columns:
@@ -585,8 +594,7 @@ def appraise_ipcr(request, ipcr_id):
             row.dynamic_data = dynamic_data
             row.save()
 
-        # --- THE MATH ENGINE ---
-        # (Simplified version for now: calculate the overall average, we will refine this later)
+        # The Math Engine (Simplified for now)
         total_score = 0
         count = 0
         for row in rows:
@@ -597,8 +605,6 @@ def appraise_ipcr(request, ipcr_id):
         
         if count > 0:
             final_rating = round(total_score / count, 2)
-            # Store the final rating in the IPCR model (we'll add a field for this later)
-            # For now, we'll just mark it as Final Approved
             ipcr.status = 'Final Approved'
             ipcr.save()
             messages.success(request, f"Appraisal saved. Final Rating: {final_rating}")
@@ -610,7 +616,7 @@ def appraise_ipcr(request, ipcr_id):
     context = {
         'ipcr': ipcr,
         'rows': rows,
-        'rater_columns': rater_columns,
+        'all_columns': all_columns, # <-- PASS ALL COLUMNS
     }
     return render(request, 'core/appraise_ipcr.html', context)
 

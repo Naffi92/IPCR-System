@@ -9,7 +9,7 @@
         {% if ipcr.template and is_target_phase and ipcr.status in 'Draft,Returned' %}
             <a href="{% url 'core:add_ipcr_row' ipcr.id %}" class="btn btn-primary me-2">+ Add Target</a>
             <a href="{% url 'core:prepare_submission' ipcr.id %}" class="btn btn-success">Prepare Submission</a>
-        {% elif ipcr.status == 'Target Approved' %}
+        {% elif ipcr.status == 'Target Approved', 'Accomplishment Returned' %}
             <a href="{% url 'core:submit_accomplishment' ipcr.id %}" class="btn btn-success" onclick="return confirm('Submit Accomplishments?');">Submit Accomplishments</a>
         {% endif %}
     </div>
@@ -80,12 +80,16 @@
                 <thead class="table-light text-center">
                     <tr>
                         <th width="5%">#</th>
-                        {% for col in ipcr.template.columns.all %}
-                            {% if col.phase_availability in 'Target,Both' %}
-                                <th>{{ col.name }}</th>
+                        {% for col in all_columns %}
+                            {% if ipcr.status in 'Draft,Returned' %}
+                                {% if col.phase_availability in 'Target,Both' %}
+                                    <th>{{ col.name }}</th>
+                                {% endif %}
+                            {% else %}
+                                <th>{{ col.name }}</th> <!-- Show ALL columns when in Accomplishment phase -->
                             {% endif %}
                         {% endfor %}
-                        {% if ipcr.status in 'Draft,Returned,Target Approved' %}
+                        {% if ipcr.status in 'Draft,Returned,Target Approved,Accomplishment Returned' %}
                             <th width="10%">Actions</th>
                         {% endif %}
                     </tr>
@@ -112,16 +116,16 @@
                                             {{ forloop.counter }}<br>
                                             <small class="text-muted" style="font-size: 10px;">{{ row.created_at|date:"M d, H:i" }}</small>
                                         </td>
-                                        {% for col in ipcr.template.columns.all %}
-                                            {% if col.phase_availability in 'Target,Both' %}
-                                                <td>
-                                                    {% with val=row.dynamic_data|default_if_none:'' %}
-                                                        {{ val|get_item:col.name|default:"-" }}
-                                                    {% endwith %}
-                                                </td>
+                                        {% for col in all_columns %}
+                                            {% if ipcr.status in 'Draft,Returned' %}
+                                                {% if col.phase_availability in 'Target,Both' %}
+                                                    <td>{% with val=row.dynamic_data|default_if_none:'' %}{{ val|get_item:col.name|default:"-" }}{% endwith %}</td>
+                                                {% endif %}
+                                            {% else %}
+                                                <td>{% with val=row.dynamic_data|default_if_none:'' %}{{ val|get_item:col.name|default:"-" }}{% endwith %}</td>
                                             {% endif %}
                                         {% endfor %}
-                                        {% if ipcr.status in 'Draft,Returned,Target Approved' %}
+                                        {% if ipcr.status in 'Draft,Returned,Target Approved,Accomplishment Returned' %}
                                             <td class="text-center">
                                                 <a href="{% url 'core:edit_ipcr_row' row.id %}" class="btn btn-sm btn-outline-primary py-0">Edit</a>
                                                 {% if ipcr.status in 'Draft,Returned' %}
