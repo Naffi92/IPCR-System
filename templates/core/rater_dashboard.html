@@ -98,6 +98,7 @@
                         <td>
                             {% if ipcr.status == 'Target Approved' %}<span class="badge bg-success">Target Approved</span>
                             {% elif ipcr.status == 'Returned' %}<span class="badge bg-warning text-dark">Returned</span>
+                            {% elif ipcr.status == 'Accomplishment Returned' %}<span class="badge bg-warning text-dark">Accomplishment Returned</span>
                             {% elif ipcr.status == 'Final Approved' %}<span class="badge bg-primary">Final Approved</span>
                             {% endif %}
                         </td>

@@ -441,7 +441,7 @@ def edit_ipcr_row(request, row_id):
     row = get_object_or_404(IPCRRow, id=row_id, ipcr__employee=request.user.employee)
     ipcr = row.ipcr
     
-    if ipcr.status not in ['Draft', 'Returned', 'Target Approved']:
+    if ipcr.status not in ['Draft', 'Returned', 'Target Approved', 'Accomplishment Returned']:
         messages.error(request, "You cannot edit targets right now.")
         return redirect(f"{reverse('core:my_ipcr')}?period={ipcr.rating_period.id}")
 
@@ -538,7 +538,8 @@ def review_targets(request, ipcr_id):
             messages.warning(request, f"Targets for {ipcr.employee.user.get_full_name()} returned for revision.")
         
         return redirect('core:rater_dashboard')
-
+    
+    all_columns = ipcr.template.columns.all().order_by('order')
     rows = ipcr.rows.all().order_by(
         'kra__goal__category__order', 'kra__goal__order', 'kra__order'
     )
@@ -546,6 +547,7 @@ def review_targets(request, ipcr_id):
     context = {
         'ipcr': ipcr,
         'rows': rows,
+        'all_columns': all_columns
     }
     return render(request, 'core/review_targets.html', context)
 
@@ -556,6 +558,14 @@ def submit_accomplishment(request, ipcr_id):
     if ipcr.status not in ['Target Approved', 'Accomplishment Returned']:
         messages.error(request, "This IPCR is not in the Accomplishment Phase.")
         return redirect(f"{reverse('core:my_ipcr')}?period={ipcr.rating_period.id}")
+
+    # Validation: Check if all required Ratee columns are filled
+    required_columns = ipcr.template.columns.filter(input_by_role='Ratee', phase_availability__in=['Accomplishment', 'Both'], is_required=True)
+    for row in ipcr.rows.all():
+        for col in required_columns:
+            if col.name not in row.dynamic_data or not row.dynamic_data[col.name]:
+                messages.error(request, f"Missing required field: {col.name}. Please complete all required fields before submitting.")
+                return redirect(f"{reverse('core:my_ipcr')}?period={ipcr.rating_period.id}")
 
     ipcr.status = 'Accomplishment Submitted'
     ipcr.save()
@@ -584,7 +594,7 @@ def appraise_ipcr(request, ipcr_id):
             messages.warning(request, "Accomplishments returned to the Ratee for revision.")
             return redirect('core:rater_dashboard')
 
-        # Process Appraisal
+        # --- THE MATH ENGINE ---
         for row in rows:
             dynamic_data = row.dynamic_data
             for col in rater_columns:
@@ -594,31 +604,37 @@ def appraise_ipcr(request, ipcr_id):
             row.dynamic_data = dynamic_data
             row.save()
 
-        # The Math Engine (Simplified for now)
-        total_score = 0
-        count = 0
-        for row in rows:
-            row_scores = [float(row.dynamic_data[col.name]) for col in rater_columns if col.data_type == 'Rating' and col.name in row.dynamic_data]
-            if row_scores:
-                total_score += sum(row_scores) / len(row_scores)
-                count += 1
+        # Calculate Final Rating
+        total_weighted_score = 0
         
-        if count > 0:
-            final_rating = round(total_score / count, 2)
-            ipcr.status = 'Final Approved'
-            ipcr.save()
-            messages.success(request, f"Appraisal saved. Final Rating: {final_rating}")
-        else:
-            messages.error(request, "No scores were entered.")
+        # Loop through Categories
+        for category in ipcr.template.categories.all():
+            cat_total_score = 0
+            cat_count = 0
+            
+            # Loop through rows in this category
+            for row in rows.filter(kra__goal__category=category):
+                row_scores = [float(row.dynamic_data[col.name]) for col in rater_columns if col.data_type == 'Rating' and col.name in row.dynamic_data]
+                if row_scores:
+                    cat_total_score += sum(row_scores) / len(row_scores)
+                    cat_count += 1
+            
+            if cat_count > 0:
+                cat_average = cat_total_score / cat_count
+                # Apply the Category Weight
+                # (Assuming Position Matrix weight logic here, but for now use default_weight)
+                weighted_cat_score = cat_average * float(category.default_weight)
+                total_weighted_score += weighted_cat_score
+        
+        # Divide by 100 because weights are percentages
+        final_rating = round(total_weighted_score / 100, 2)
+        
+        ipcr.final_rating = final_rating
+        ipcr.status = 'Final Approved'
+        ipcr.save()
+        messages.success(request, f"Appraisal saved. Final Rating: {final_rating}")
             
         return redirect('core:rater_dashboard')
-
-    context = {
-        'ipcr': ipcr,
-        'rows': rows,
-        'all_columns': all_columns, # <-- PASS ALL COLUMNS
-    }
-    return render(request, 'core/appraise_ipcr.html', context)
 
 @login_required
 def prepare_submission(request, ipcr_id):

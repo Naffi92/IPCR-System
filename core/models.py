@@ -172,13 +172,22 @@ class BaseDocument(models.Model):
 
 class IPCR(BaseDocument):
     employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name='ipcrs')
-    template = models.ForeignKey(Template, on_delete=models.SET_NULL, null=True) # <-- ADDED
+    template = models.ForeignKey(Template, on_delete=models.SET_NULL, null=True)
     
-    # Manual Assignments (Validated by System)
+    # Signatories
     target_approver = models.ForeignKey(Employee, on_delete=models.SET_NULL, null=True, blank=True, related_name='target_approvals')
     assessed_by = models.ForeignKey(Employee, on_delete=models.SET_NULL, null=True, blank=True, related_name='assessments')
+    recommending_approver = models.ForeignKey(Employee, on_delete=models.SET_NULL, null=True, blank=True, related_name='recommendations')
     final_rater = models.ForeignKey(Employee, on_delete=models.SET_NULL, null=True, blank=True, related_name='final_ratings')
-    rater_comments = models.TextField(blank=True, null=True) # <-- ADD THIS LINE
+    
+    # Metadata for signatures
+    approver_role = models.CharField(max_length=100, blank=True, null=True, help_text="e.g., Program Chair, Dean")
+    assessor_role = models.CharField(max_length=100, blank=True, null=True)
+    recommender_role = models.CharField(max_length=100, blank=True, null=True)
+    final_rater_role = models.CharField(max_length=100, blank=True, null=True)
+
+    rater_comments = models.TextField(blank=True, null=True)
+    final_rating = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True) # <-- ADD THIS
 
 class IPCRRow(models.Model):
     """Represents a single row of output/KPI in the IPCR"""

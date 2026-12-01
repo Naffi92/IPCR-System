@@ -51,13 +51,8 @@
                             </tr>
                             {% for row in kra.list %}
                                 <tr>
-                                    <td class="text-center">{{ forloop.counter }}</td>
-                                    {% for col in ipcr.template.columns.all %}
-                                        <td>
-                                            {% with val=row.dynamic_data|default_if_none:'' %}
-                                                {{ val|get_item:col.name|default:"-" }}
-                                            {% endwith %}
-                                        </td>
+                                    {% for col in all_columns %}
+                                        <!-- ... (Render the cells as before) ... -->
                                     {% endfor %}
                                 </tr>
                             {% endfor %}
