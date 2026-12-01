@@ -29,9 +29,7 @@
                 <tr>
                     <th width="5%">#</th>
                     {% for col in ipcr.template.columns.all %}
-                        {% if col.phase_availability in 'Target,Both' %}
-                            <th>{{ col.name }}</th>
-                        {% endif %}
+                        <th>{{ col.name }}</th>
                     {% endfor %}
                 </tr>
             </thead>
@@ -55,13 +53,11 @@
                                 <tr>
                                     <td class="text-center">{{ forloop.counter }}</td>
                                     {% for col in ipcr.template.columns.all %}
-                                        {% if col.phase_availability in 'Target,Both' %}
-                                            <td>
-                                                {% with val=row.dynamic_data|default_if_none:'' %}
-                                                    {{ val|get_item:col.name|default:"-" }}
-                                                {% endwith %}
-                                            </td>
-                                        {% endif %}
+                                        <td>
+                                            {% with val=row.dynamic_data|default_if_none:'' %}
+                                                {{ val|get_item:col.name|default:"-" }}
+                                            {% endwith %}
+                                        </td>
                                     {% endfor %}
                                 </tr>
                             {% endfor %}

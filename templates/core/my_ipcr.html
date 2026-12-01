@@ -6,10 +6,10 @@
 <div class="d-flex justify-content-between align-items-center mb-4">
     <h2>My IPCR</h2>
     <div>
-        {% if ipcr.template and is_target_phase and ipcr.status in 'Draft,Returned' %}
+        {% if ipcr.template and is_target_phase and ipcr.status == 'Draft' or ipcr.status == 'Returned' %}
             <a href="{% url 'core:add_ipcr_row' ipcr.id %}" class="btn btn-primary me-2">+ Add Target</a>
             <a href="{% url 'core:prepare_submission' ipcr.id %}" class="btn btn-success">Prepare Submission</a>
-        {% elif ipcr.status == 'Target Approved', 'Accomplishment Returned' %}
+        {% elif ipcr.status == 'Target Approved' or ipcr.status == 'Accomplishment Returned' %}
             <a href="{% url 'core:submit_accomplishment' ipcr.id %}" class="btn btn-success" onclick="return confirm('Submit Accomplishments?');">Submit Accomplishments</a>
         {% endif %}
     </div>
@@ -81,15 +81,15 @@
                     <tr>
                         <th width="5%">#</th>
                         {% for col in all_columns %}
-                            {% if ipcr.status in 'Draft,Returned' %}
-                                {% if col.phase_availability in 'Target,Both' %}
+                            {% if ipcr.status == 'Draft' or ipcr.status == 'Returned' %}
+                                {% if col.phase_availability == 'Target' or col.phase_availability == 'Both' %}
                                     <th>{{ col.name }}</th>
                                 {% endif %}
                             {% else %}
-                                <th>{{ col.name }}</th> <!-- Show ALL columns when in Accomplishment phase -->
+                                <th>{{ col.name }}</th>
                             {% endif %}
                         {% endfor %}
-                        {% if ipcr.status in 'Draft,Returned,Target Approved,Accomplishment Returned' %}
+                        {% if ipcr.status == 'Draft' or ipcr.status == 'Returned' or ipcr.status == 'Target Approved' or ipcr.status == 'Accomplishment Returned' %}
                             <th width="10%">Actions</th>
                         {% endif %}
                     </tr>
@@ -117,18 +117,18 @@
                                             <small class="text-muted" style="font-size: 10px;">{{ row.created_at|date:"M d, H:i" }}</small>
                                         </td>
                                         {% for col in all_columns %}
-                                            {% if ipcr.status in 'Draft,Returned' %}
-                                                {% if col.phase_availability in 'Target,Both' %}
+                                            {% if ipcr.status == 'Draft' or ipcr.status == 'Returned' %}
+                                                {% if col.phase_availability == 'Target' or col.phase_availability == 'Both' %}
                                                     <td>{% with val=row.dynamic_data|default_if_none:'' %}{{ val|get_item:col.name|default:"-" }}{% endwith %}</td>
                                                 {% endif %}
                                             {% else %}
                                                 <td>{% with val=row.dynamic_data|default_if_none:'' %}{{ val|get_item:col.name|default:"-" }}{% endwith %}</td>
                                             {% endif %}
                                         {% endfor %}
-                                        {% if ipcr.status in 'Draft,Returned,Target Approved,Accomplishment Returned' %}
+                                        {% if ipcr.status == 'Draft' or ipcr.status == 'Returned' or ipcr.status == 'Target Approved' or ipcr.status == 'Accomplishment Returned' %}
                                             <td class="text-center">
                                                 <a href="{% url 'core:edit_ipcr_row' row.id %}" class="btn btn-sm btn-outline-primary py-0">Edit</a>
-                                                {% if ipcr.status in 'Draft,Returned' %}
+                                                {% if ipcr.status == 'Draft' or ipcr.status == 'Returned' %}
                                                     <form method="post" action="{% url 'core:delete_ipcr_row' row.id %}" class="d-inline" onsubmit="return confirm('Delete?');">
                                                         {% csrf_token %}
                                                         <button type="submit" class="btn btn-sm btn-outline-danger py-0">X</button>

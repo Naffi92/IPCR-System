@@ -496,7 +496,7 @@ def rater_dashboard(request):
 
     history_ipcrs = IPCR.objects.filter(
         target_approver=employee, 
-        status__in=['Target Approved', 'Returned', 'Final Approved']
+        status__in=['Target Approved', 'Returned', 'Accomplishment Returned', 'Final Approved'] # <-- ADDED 'Accomplishment Returned'
     ).order_by('-updated_at')
 
     # DEBUG: Print to terminal so we can see what's happening
