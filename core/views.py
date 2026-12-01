@@ -319,6 +319,10 @@ def add_ipcr_row(request, ipcr_id):
     # Fetch the EXACT IPCR based on the ID passed in the URL
     ipcr = get_object_or_404(IPCR, id=ipcr_id, employee=employee)
 
+    if ipcr.status not in ['Draft', 'Returned']:
+        messages.error(request, "You cannot add targets right now.")
+        return redirect(f"{reverse('core:my_ipcr')}?period={ipcr.rating_period.id}")
+
     if not ipcr.template:
         messages.error(request, "Please select a Template first.")
         return redirect(f"{reverse('core:my_ipcr')}?period={ipcr.rating_period.id}")
@@ -614,7 +618,7 @@ def appraise_ipcr(request, ipcr_id):
 def prepare_submission(request, ipcr_id):
     ipcr = get_object_or_404(IPCR, id=ipcr_id, employee=request.user.employee)
     
-    if ipcr.status != 'Draft':
+    if ipcr.status not in ['Draft', 'Returned']:
         messages.error(request, "This IPCR is not ready for submission.")
         return redirect(f"{reverse('core:my_ipcr')}?period={ipcr.rating_period.id}")
 

@@ -12,6 +12,12 @@
     <div class="card-body">
         <p><strong>Rating Period:</strong> {{ ipcr.rating_period.name }}</p>
         <p><strong>Status:</strong> <span class="badge bg-primary">{{ ipcr.status }}</span></p>
+        {% if ipcr.rater_comments %}
+            <div class="alert alert-info mt-3">
+                <strong>Your Previous Comments:</strong><br>
+                {{ ipcr.rater_comments }}
+            </div>
+        {% endif %}
     </div>
 </div>
 
@@ -67,16 +73,16 @@
     </div>
 </div>
 
+<!-- Only show the form if the IPCR is actually pending approval -->
 {% if ipcr.status == 'Target Submitted' %}
 <div class="card shadow-sm">
     <div class="card-body text-center">
         <form method="post" id="approvalForm">
             {% csrf_token %}
-            <input type="hidden" name="rater_comments" id="modalRaterComments">
-            
+            <!-- Approve Button -->
             <button type="submit" name="action" value="approve" class="btn btn-success btn-lg me-3" onclick="return confirm('Approve these targets? This will unlock the Accomplishment Phase for the employee.');">Approve Targets</button>
             
-            <!-- Button triggers the Modal -->
+            <!-- Return Button (Triggers Modal) -->
             <button type="button" class="btn btn-danger btn-lg" data-bs-toggle="modal" data-bs-target="#returnModal">
                 Return for Revision
             </button>
@@ -84,17 +90,12 @@
     </div>
 </div>
 {% else %}
-<div class="alert alert-info text-center">
-    <strong>Status:</strong> {{ ipcr.status }} <br>
-    This IPCR is no longer pending approval. You are viewing it in read-only mode.
-    {% if ipcr.rater_comments %}
-        <br><br><strong>Rater's Comments:</strong> {{ ipcr.rater_comments }}
-    {% endif %}
+<div class="alert alert-secondary text-center">
+    <strong>Read-Only Mode:</strong> This IPCR is currently in the <strong>{{ ipcr.status }}</strong> state. No actions can be taken here.
 </div>
 {% endif %}
-{% endblock %}
 
-<!-- Return Modal -->
+<!-- Return Modal (Placed outside the form) -->
 <div class="modal fade" id="returnModal" tabindex="-1" aria-labelledby="returnModalLabel" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
@@ -121,16 +122,21 @@
             alert('You must provide a reason for returning the IPCR.');
             return;
         }
-        document.getElementById('modalRaterComments').value = comments;
         
-        // Create a hidden input for the action
+        const form = document.getElementById('approvalForm');
         const actionInput = document.createElement('input');
         actionInput.type = 'hidden';
         actionInput.name = 'action';
         actionInput.value = 'return';
         
-        const form = document.getElementById('approvalForm');
+        const commentInput = document.createElement('input');
+        commentInput.type = 'hidden';
+        commentInput.name = 'rater_comments';
+        commentInput.value = comments;
+        
         form.appendChild(actionInput);
+        form.appendChild(commentInput);
         form.submit();
     }
 </script>
+{% endblock %}

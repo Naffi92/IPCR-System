@@ -15,8 +15,6 @@
     </div>
 </div>
 
-<!-- Messages are already handled in base.html, no need to duplicate here -->
-
 <!-- Rating Period Selection -->
 <div class="card shadow-sm mb-4">
     <div class="card-body">
@@ -38,12 +36,6 @@
 <div class="card shadow-sm mb-4">
     <div class="card-body">
         <p><strong>Status:</strong> <span class="badge bg-primary">{{ ipcr.status }}</span></p>
-        {% if ipcr.status == 'Returned' and ipcr.rater_comments %}
-            <div class="alert alert-warning mt-3">
-                <strong>Reason for Return:</strong><br>
-                {{ ipcr.rater_comments }}
-            </div>
-        {% endif %}
         
         {% if template_form %}
             <div class="alert alert-warning mt-3">
@@ -60,28 +52,20 @@
             </div>
         {% else %}
             <p><strong>Template:</strong> {{ ipcr.template.name }}</p>
-        {% if ipcr.status == 'Returned' %}
-            <div class="alert alert-danger">
-                <strong>Action Required:</strong> Your IPCR was returned for revision. Please make the necessary changes and resubmit.
-            </div>
-        {% endif %}
+            
+            {% if ipcr.status == 'Returned' and ipcr.rater_comments %}
+                <div class="alert alert-danger mt-3">
+                    <strong>Reason for Return:</strong><br>
+                    {{ ipcr.rater_comments }}
+                </div>
+            {% endif %}
 
-        {% if ipcr.template %}
-            <p><strong>Template:</strong> {{ ipcr.template.name }}</p>
-        {% if ipcr.status == 'Returned' %}
-            <div class="alert alert-danger">
-                <strong>Action Required:</strong> Your IPCR was returned for revision. Please make the necessary changes and resubmit.
-            </div>
-        {% endif %}
-
-        {% if ipcr.template %}
-            <p><strong>Template:</strong> {{ ipcr.template.name }}</p>
             {% if is_target_phase %}
-                <div class="alert alert-success">The <strong>Target Phase</strong> is currently open.</div>
+                <div class="alert alert-success mt-3">The <strong>Target Phase</strong> is currently open.</div>
             {% elif is_accomplishment_phase %}
-                <div class="alert alert-warning">The <strong>Accomplishment Phase</strong> is currently open.</div>
+                <div class="alert alert-warning mt-3">The <strong>Accomplishment Phase</strong> is currently open.</div>
             {% else %}
-                <div class="alert alert-secondary">No active phase right now.</div>
+                <div class="alert alert-secondary mt-3">No active phase right now.</div>
             {% endif %}
         {% endif %}
     </div>
@@ -90,7 +74,7 @@
 {% if ipcr.template and not template_form %}
 <div class="card shadow-sm">
     <div class="card-header bg-dark text-white">My Targets</div>
-    <div class="card-body p-0"> <!-- p-0 removes padding so table sits flush -->
+    <div class="card-body p-0">
         {% if rows %}
             <table class="table table-bordered table-sm mb-0">
                 <thead class="table-light text-center">
@@ -112,23 +96,19 @@
                         <tr class="table-dark">
                             <td colspan="100%"><strong>CATEGORY: {{ category.grouper.name }} ({{ category.grouper.default_weight }}%)</strong></td>
                         </tr>
-                        
                         {% regroup category.list by kra.goal as goal_list %}
                         {% for goal in goal_list %}
                             <tr class="table-secondary">
                                 <td colspan="100%"><strong>Goal: {{ goal.grouper.name }}</strong></td>
                             </tr>
-                            
                             {% regroup goal.list by kra as kra_list %}
                             {% for kra in kra_list %}
                                 <tr class="table-info">
                                     <td colspan="100%"><strong>KRA: {{ kra.grouper.name }}</strong></td>
                                 </tr>
-                                
                                 {% for row in kra.list %}
                                     <tr>
                                         <td class="text-center">
-                                            <!-- This counter resets for every KRA! -->
                                             {{ forloop.counter }}<br>
                                             <small class="text-muted" style="font-size: 10px;">{{ row.created_at|date:"M d, H:i" }}</small>
                                         </td>
@@ -144,10 +124,12 @@
                                         {% if ipcr.status in 'Draft,Returned,Target Approved' %}
                                             <td class="text-center">
                                                 <a href="{% url 'core:edit_ipcr_row' row.id %}" class="btn btn-sm btn-outline-primary py-0">Edit</a>
-                                                <form method="post" action="{% url 'core:delete_ipcr_row' row.id %}" class="d-inline" onsubmit="return confirm('Delete?');">
-                                                    {% csrf_token %}
-                                                    <button type="submit" class="btn btn-sm btn-outline-danger py-0">X</button>
-                                                </form>
+                                                {% if ipcr.status in 'Draft,Returned' %}
+                                                    <form method="post" action="{% url 'core:delete_ipcr_row' row.id %}" class="d-inline" onsubmit="return confirm('Delete?');">
+                                                        {% csrf_token %}
+                                                        <button type="submit" class="btn btn-sm btn-outline-danger py-0">X</button>
+                                                    </form>
+                                                {% endif %}
                                             </td>
                                         {% endif %}
                                     </tr>
