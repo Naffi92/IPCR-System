@@ -10,7 +10,7 @@
             <a href="{% url 'core:add_ipcr_row' ipcr.id %}" class="btn btn-primary me-2">+ Add Target</a>
             <a href="{% url 'core:prepare_submission' ipcr.id %}" class="btn btn-success">Prepare Submission</a>
         {% elif ipcr.status == 'Target Approved' or ipcr.status == 'Accomplishment Returned' %}
-            <a href="{% url 'core:submit_accomplishment' ipcr.id %}" class="btn btn-success" onclick="return confirm('Submit Accomplishments?');">Submit Accomplishments</a>
+            <a href="{% url 'core:prepare_accomplishment_submission' ipcr.id %}" class="btn btn-success" onclick="return confirm('Proceed to assign signatories?');">Submit Accomplishments</a>
         {% endif %}
     </div>
 </div>
