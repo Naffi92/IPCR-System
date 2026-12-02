@@ -26,6 +26,7 @@ from .forms import (
     TemplateColumnForm, TemplateColumnEditForm, TemplateSelectionForm, RatingPeriodForm
 )
 from django.urls import reverse
+from django.db.models import Q
 
 # --- HOME & DASHBOARD ---
 @login_required
@@ -489,10 +490,11 @@ def rater_dashboard(request):
         status__in=['Target Submitted']
     ).order_by('-updated_at')
     
+    # Check if user is assigned to ANY signatory role
     pending_appraisals = IPCR.objects.filter(
-        target_approver=employee, 
+        Q(target_approver=employee) | Q(assessed_by=employee) | Q(recommending_approver=employee) | Q(final_rater=employee), 
         status__in=['Accomplishment Submitted']
-    ).order_by('-updated_at')
+    ).distinct().order_by('-updated_at')
 
     history_ipcrs = IPCR.objects.filter(
         target_approver=employee, 
@@ -612,8 +614,14 @@ def prepare_accomplishment_submission(request, ipcr_id):
 
 @role_required('Rater', 'HRMO')
 def appraise_ipcr(request, ipcr_id):
-    ipcr = get_object_or_404(IPCR, id=ipcr_id, target_approver=request.user.employee)
+    ipcr = get_object_or_404(IPCR, id=ipcr_id)
     
+    # Security check: Ensure the logged-in user is one of the assigned signatories
+    employee = request.user.employee
+    if not request.user.is_superuser and employee not in [ipcr.target_approver, ipcr.assessed_by, ipcr.recommending_approver, ipcr.final_rater]:
+        messages.error(request, "You are not assigned to appraise this IPCR.")
+        return redirect('core:rater_dashboard')
+
     if ipcr.status != 'Accomplishment Submitted':
         messages.warning(request, "This IPCR is not ready for appraisal.")
         return redirect('core:rater_dashboard')
