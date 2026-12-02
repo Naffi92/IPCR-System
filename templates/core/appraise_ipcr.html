@@ -30,33 +30,47 @@
                         {% endfor %}
                     </tr>
                 </thead>
-            <tbody>
-                {% regroup rows by kra.goal.category as category_list %}
-                {% for category in category_list %}
-                    <tr class="table-dark">
-                        <td colspan="100%"><strong>CATEGORY: {{ category.grouper.name }}</strong></td>
-                    </tr>
-                    {% regroup category.list by kra.goal as goal_list %}
-                    {% for goal in goal_list %}
-                        <tr class="table-secondary">
-                            <td colspan="100%"><strong>Goal: {{ goal.grouper.name }}</strong></td>
+                <tbody>
+                    {% regroup rows by kra.goal.category as category_list %}
+                    {% for category in category_list %}
+                        <tr class="table-dark">
+                            <td colspan="100%"><strong>CATEGORY: {{ category.grouper.name }}</strong></td>
                         </tr>
-                        {% regroup goal.list by kra as kra_list %}
-                        {% for kra in kra_list %}
-                            <tr class="table-info">
-                                <td colspan="100%"><strong>KRA: {{ kra.grouper.name }}</strong></td>
+                        {% regroup category.list by kra.goal as goal_list %}
+                        {% for goal in goal_list %}
+                            <tr class="table-secondary">
+                                <td colspan="100%"><strong>Goal: {{ goal.grouper.name }}</strong></td>
                             </tr>
-                            {% for row in kra.list %}
-                                <tr>
-                                    {% for col in all_columns %}
-                                        <!-- ... (Render the cells as before) ... -->
-                                    {% endfor %}
+                            {% regroup goal.list by kra as kra_list %}
+                            {% for kra in kra_list %}
+                                <tr class="table-info">
+                                    <td colspan="100%"><strong>KRA: {{ kra.grouper.name }}</strong></td>
                                 </tr>
+                                {% for row in kra.list %}
+                                    <tr>
+                                        {% for col in all_columns %}
+                                            <td>
+                                                {% if col.input_by_role == 'Ratee' %}
+                                                    <!-- Read-only for Ratee inputs -->
+                                                    {% with val=row.dynamic_data|default_if_none:'' %}
+                                                        {{ val|get_item:col.name|default:"-" }}
+                                                    {% endwith %}
+                                                {% else %}
+                                                    <!-- Input for Rater -->
+                                                    {% if col.data_type == 'Rating' %}
+                                                        <input type="number" name="row_{{ row.id }}_col_{{ col.id }}" class="form-control form-control-sm text-center" min="1" max="5" {% if col.is_required %}required{% endif %}>
+                                                    {% else %}
+                                                        <input type="text" name="row_{{ row.id }}_col_{{ col.id }}" class="form-control form-control-sm" {% if col.is_required %}required{% endif %}>
+                                                    {% endif %}
+                                                {% endif %}
+                                            </td>
+                                        {% endfor %}
+                                    </tr>
+                                {% endfor %}
                             {% endfor %}
                         {% endfor %}
                     {% endfor %}
-                {% endfor %}
-            </tbody>
+                </tbody>
             </table>
         </div>
     </div>

@@ -668,10 +668,10 @@ def appraise_ipcr(request, ipcr_id):
 
     context = {
         'ipcr': ipcr,
-        'rows': rows,
+        'rows': rows, # Ensure this is here!
         'all_columns': all_columns,
     }
-    return render(request, 'core/appraise_ipcr.html', context) # <-- THIS WAS MISSING
+    return render(request, 'core/appraise_ipcr.html', context)
 
 @login_required
 def prepare_submission(request, ipcr_id):
