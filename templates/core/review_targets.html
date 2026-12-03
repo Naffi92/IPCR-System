@@ -33,31 +33,33 @@
         <div class="card-header bg-success text-white">Computation Breakdown</div>
         <div class="card-body">
             <table class="table table-bordered">
-                <thead class="table-light">
-                    <tr>
-                        <th>Category</th>
-                        <th>Category Average (Q/E/T)</th>
-                        <th>Allotted Weight (%)</th>
-                        <th>MFO Rating (Average × Weight)</th>
-                    </tr>
-                </thead>
                 <tbody>
-                    <!-- We will manually calculate this in the template for now to visualize it -->
-                    {% for category in ipcr.template.categories.all %}
-                        <tr>
-                            <td>{{ category.name }}</td>
-                            <td colspan="3" class="text-muted fst-italic">Calculated by System</td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-                <tfoot>
-                    <tr class="table-dark">
-                        <td colspan="3" class="text-end"><strong>FINAL RATING:</strong></td>
-                        <td><strong>{{ ipcr.final_rating }}</strong></td>
+                    <tr>
+                        <td><strong>MFO Score (Goals/KRAs)</strong></td>
+                        <td>{{ ipcr.mfo_score }} / 100</td>
                     </tr>
-                </tfoot>
+                    <tr>
+                        <td><strong>Critical Factors Score</strong></td>
+                        <td>{{ ipcr.cf_score }} / 100</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Plus Factor</strong></td>
+                        <td>+ {{ ipcr.plus_factor_score }}</td>
+                    </tr>
+                    <tr class="table-dark">
+                        <td><strong>FINAL RATING</strong></td>
+                        <td><strong>{{ ipcr.final_rating }} / 5.00</strong></td>
+                    </tr>
+                    <tr class="table-info">
+                        <td><strong>Adjectival Rating</strong></td>
+                        <td><strong>{{ ipcr.adjectival_rating }}</strong></td>
+                    </tr>
+                </tbody>
             </table>
-            <p class="text-muted small">Formula: (Category Average × Category Weight) = MFO Rating. Sum of all MFO Ratings = Final Rating.</p>
+            <p class="text-muted small">
+                Formula for Staff: (MFO Score × 80%) + (CF Score × 20%) + Plus Factor.<br>
+                Formula for Faculty: MFO Score + Plus Factor.
+            </p>
         </div>
     </div>
     {% endif %}

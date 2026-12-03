@@ -653,52 +653,80 @@ def appraise_ipcr(request, ipcr_id):
             row.save()
 
         # --- THE MATH ENGINE ---
-        total_weighted_score = 0
-        computation_data = [] # We will save this to show the breakdown
+        final_rating = 0
+        mfo_score = 0
+        cf_score = 0
 
+        # 1. Calculate MFO Categories
+        total_mfo_weight = 0
+        total_weighted_mfo = 0
+        
         for category in ipcr.template.categories.all():
             cat_total_kpi_average = 0
             cat_kpi_count = 0
             
             for row in rows.filter(kra__goal__category=category):
-                # Calculate KPI Average (Q+E+T)/3
                 q = float(row.dynamic_data.get('Quality', 0))
                 e = float(row.dynamic_data.get('Efficiency', 0))
                 t = float(row.dynamic_data.get('Timeliness', 0))
                 
-                # Only average if the Rater actually inputted scores
                 if q > 0 or e > 0 or t > 0:
                     kpi_avg = (q + e + t) / 3
                     cat_total_kpi_average += kpi_avg
                     cat_kpi_count += 1
             
             if cat_kpi_count > 0:
-                # Category Average = Sum of KPI Averages / Number of KPIs
                 cat_average = cat_total_kpi_average / cat_kpi_count
-                
-                # Apply the Category Weight (from Template or Position Matrix)
-                # For now, we use the default_weight
-                cat_weight = float(category.default_weight)
-                weighted_cat_score = cat_average * cat_weight
-                
-                total_weighted_score += weighted_cat_score
-                
-                # Store for the UI breakdown
-                computation_data.append({
-                    'category': category.name,
-                    'average': round(cat_average, 2),
-                    'weight': cat_weight,
-                    'mfo_rating': round(weighted_cat_score, 2)
-                })
+                weighted_cat_score = cat_average * float(category.default_weight)
+                total_weighted_mfo += weighted_cat_score
+                total_mfo_weight += float(category.default_weight)
+
+        if total_mfo_weight > 0:
+            mfo_score = (total_weighted_mfo / total_mfo_weight) * 100 # Normalize to 100%
         
-        # Final Rating = Sum of weighted categories divided by 100 (because weights are percentages)
-        final_rating = round(total_weighted_score / 100, 2)
-        
-        ipcr.final_rating = final_rating
+        # 2. Calculate Critical Factors (CF)
+        # Assuming CFs are stored in 'Remarks' or a specific JSON field for now
+        # We will assume the Rater inputs CF scores 1-5
+        cf_total = 0
+        cf_count = 0
+        for row in rows:
+            cf_val = float(row.dynamic_data.get('CF_Rating', 0))
+            if cf_val > 0:
+                cf_total += cf_val
+                cf_count += 1
+                
+        if cf_count > 0:
+            cf_score = (cf_total / cf_count) / 5 * 100 # Convert 1-5 to 100%
+
+        # 3. Apply Evaluation Type Math
+        if ipcr.template.evaluation_type == 'Staff':
+            # Staff: MFO (80%) + CF (20%)
+            final_rating = (mfo_score * 0.80) + (cf_score * 0.20)
+        else:
+            # Faculty: Just the weighted MFO score
+            final_rating = mfo_score
+
+        # 4. Plus Factor
+        plus_factor = float(request.POST.get('plus_factor', 0))
+        final_rating += plus_factor
+
+        # 5. Adjectival Rating
+        adjectival = "No Rating"
+        for matrix in ipcr.template.adjectival_ratings.all():
+            if float(matrix.min_score) <= final_rating <= float(matrix.max_score):
+                adjectival = matrix.label
+                break
+
+        # Save all results
+        ipcr.mfo_score = round(mfo_score, 2)
+        ipcr.cf_score = round(cf_score, 2)
+        ipcr.plus_factor_score = plus_factor
+        ipcr.final_rating = round(final_rating, 2)
+        ipcr.adjectival_rating = adjectival
         ipcr.status = 'Final Approved'
-        ipcr.save() # Note: We will need a JSON field to store computation_data in the next step if we want the Ratee to see it.
-        messages.success(request, f"Appraisal saved. Final Rating: {final_rating}")
-            
+        ipcr.save()
+        
+        messages.success(request, f"Appraisal saved. Final Rating: {ipcr.final_rating} ({ipcr.adjectival_rating})")
         return redirect('core:rater_dashboard')
 
 @login_required

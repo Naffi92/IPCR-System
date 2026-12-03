@@ -187,7 +187,11 @@ class IPCR(BaseDocument):
     final_rater_role = models.CharField(max_length=100, blank=True, null=True)
 
     rater_comments = models.TextField(blank=True, null=True)
-    final_rating = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True) # <-- ADD THIS
+    final_rating = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+    adjectival_rating = models.CharField(max_length=50, blank=True, null=True) # <-- ADD THIS
+    plus_factor_score = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True) # <-- ADD THIS
+    mfo_score = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True) # <-- ADD THIS
+    cf_score = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True) # <-- ADD THIS
 
 class IPCRRow(models.Model):
     """Represents a single row of output/KPI in the IPCR"""
@@ -238,3 +242,13 @@ class Notification(models.Model):
 
     def __str__(self):
         return f"To {self.user.username}: {self.message[:30]}"
+
+class TemplateCriticalFactor(models.Model):
+    """Standalone traits for Staff Critical Factors (Courtesy, etc.)"""
+    template = models.ForeignKey(Template, on_delete=models.CASCADE, related_name='critical_factors')
+    title = models.CharField(max_length=250) # e.g., "A. COURTESY"
+    description = models.TextField(blank=True) # e.g., "Polite, kind and thoughtful..."
+    order = models.PositiveIntegerField(default=0)
+
+    def __str__(self):
+        return self.title
