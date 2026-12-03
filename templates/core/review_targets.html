@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
-    <h2>Review Targets: {{ ipcr.employee.user.get_full_name|default:ipcr.employee.user.username }}</h2>
+    <h2>Review: {{ ipcr.employee.user.get_full_name|default:ipcr.employee.user.username }}</h2>
     <a href="{% url 'core:rater_dashboard' %}" class="btn btn-secondary">&larr; Back to Dashboard</a>
 </div>
 
@@ -12,23 +12,27 @@
     <div class="card-body">
         <p><strong>Rating Period:</strong> {{ ipcr.rating_period.name }}</p>
         <p><strong>Status:</strong> <span class="badge bg-primary">{{ ipcr.status }}</span></p>
-        {% if ipcr.rater_comments %}
-            <div class="alert alert-info mt-3">
-                <strong>Your Previous Comments:</strong><br>
-                {{ ipcr.rater_comments }}
+        
+        {% if ipcr.final_rating %}
+            <div class="alert alert-success mt-3">
+                <h4 class="mb-0"><strong>Final Rating: {{ ipcr.final_rating }} / 5.00</strong></h4>
             </div>
+        {% endif %}
+        
+        {% if ipcr.rater_comments %}
+            <div class="alert alert-info mt-2"><strong>Your Previous Comments:</strong><br>{{ ipcr.rater_comments }}</div>
         {% endif %}
     </div>
 </div>
 
 <div class="card shadow-sm mb-4">
-    <div class="card-header bg-dark text-white">Submitted Targets</div>
+    <div class="card-header bg-dark text-white">Submitted Targets & Accomplishments</div>
     <div class="card-body p-0">
         <table class="table table-bordered table-sm mb-0">
             <thead class="table-light text-center">
                 <tr>
                     <th width="5%">#</th>
-                    {% for col in ipcr.template.columns.all %}
+                    {% for col in all_columns %}
                         <th>{{ col.name }}</th>
                     {% endfor %}
                 </tr>
@@ -51,8 +55,13 @@
                             </tr>
                             {% for row in kra.list %}
                                 <tr>
+                                    <td class="text-center">{{ forloop.counter }}</td>
                                     {% for col in all_columns %}
-                                        <!-- ... (Render the cells as before) ... -->
+                                        <td>
+                                            {% with val=row.dynamic_data|default_if_none:'' %}
+                                                {{ val|get_item:col.name|default:"-" }}
+                                            {% endwith %}
+                                        </td>
                                     {% endfor %}
                                 </tr>
                             {% endfor %}
@@ -64,16 +73,12 @@
     </div>
 </div>
 
-<!-- Only show the form if the IPCR is actually pending approval -->
 {% if ipcr.status == 'Target Submitted' %}
 <div class="card shadow-sm">
     <div class="card-body text-center">
         <form method="post" id="approvalForm">
             {% csrf_token %}
-            <!-- Approve Button -->
-            <button type="submit" name="action" value="approve" class="btn btn-success btn-lg me-3" onclick="return confirm('Approve these targets? This will unlock the Accomplishment Phase for the employee.');">Approve Targets</button>
-            
-            <!-- Return Button (Triggers Modal) -->
+            <button type="submit" name="action" value="approve" class="btn btn-success btn-lg me-3" onclick="return confirm('Approve these targets?');">Approve Targets</button>
             <button type="button" class="btn btn-danger btn-lg" data-bs-toggle="modal" data-bs-target="#returnModal">
                 Return for Revision
             </button>
@@ -86,17 +91,17 @@
 </div>
 {% endif %}
 
-<!-- Return Modal (Placed outside the form) -->
-<div class="modal fade" id="returnModal" tabindex="-1" aria-labelledby="returnModalLabel" aria-hidden="true">
+<!-- Return Modal (Same as before) -->
+<div class="modal fade" id="returnModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header bg-danger text-white">
-                <h5 class="modal-title" id="returnModalLabel">Return for Revision</h5>
+                <h5 class="modal-title">Return for Revision</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
             <div class="modal-body">
-                <p>Please provide a reason so the Ratee knows what to fix:</p>
-                <textarea id="raterCommentsInput" class="form-control" rows="4" required placeholder="e.g., Please add more KPIs under KRA 1."></textarea>
+                <p>Provide a reason:</p>
+                <textarea id="returnComments" class="form-control" rows="4" required></textarea>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -108,22 +113,14 @@
 
 <script>
     function submitReturn() {
-        const comments = document.getElementById('raterCommentsInput').value;
-        if (!comments.trim()) {
-            alert('You must provide a reason for returning the IPCR.');
-            return;
-        }
+        const comments = document.getElementById('returnComments').value;
+        if (!comments.trim()) { alert('Provide a reason.'); return; }
         
         const form = document.getElementById('approvalForm');
         const actionInput = document.createElement('input');
-        actionInput.type = 'hidden';
-        actionInput.name = 'action';
-        actionInput.value = 'return';
-        
+        actionInput.type = 'hidden'; actionInput.name = 'action'; actionInput.value = 'return';
         const commentInput = document.createElement('input');
-        commentInput.type = 'hidden';
-        commentInput.name = 'rater_comments';
-        commentInput.value = comments;
+        commentInput.type = 'hidden'; commentInput.name = 'rater_comments'; commentInput.value = comments;
         
         form.appendChild(actionInput);
         form.appendChild(commentInput);
