@@ -27,6 +27,40 @@
 
 <div class="card shadow-sm mb-4">
     <div class="card-header bg-dark text-white">Submitted Targets & Accomplishments</div>
+    <!-- Math Breakdown Display -->
+    {% if ipcr.status == 'Final Approved' %}
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-success text-white">Computation Breakdown</div>
+        <div class="card-body">
+            <table class="table table-bordered">
+                <thead class="table-light">
+                    <tr>
+                        <th>Category</th>
+                        <th>Category Average (Q/E/T)</th>
+                        <th>Allotted Weight (%)</th>
+                        <th>MFO Rating (Average × Weight)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- We will manually calculate this in the template for now to visualize it -->
+                    {% for category in ipcr.template.categories.all %}
+                        <tr>
+                            <td>{{ category.name }}</td>
+                            <td colspan="3" class="text-muted fst-italic">Calculated by System</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr class="table-dark">
+                        <td colspan="3" class="text-end"><strong>FINAL RATING:</strong></td>
+                        <td><strong>{{ ipcr.final_rating }}</strong></td>
+                    </tr>
+                </tfoot>
+            </table>
+            <p class="text-muted small">Formula: (Category Average × Category Weight) = MFO Rating. Sum of all MFO Ratings = Final Rating.</p>
+        </div>
+    </div>
+    {% endif %}
     <div class="card-body p-0">
         <table class="table table-bordered table-sm mb-0">
             <thead class="table-light text-center">

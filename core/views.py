@@ -547,7 +547,9 @@ def review_targets(request, ipcr_id):
     
     all_columns = ipcr.template.columns.all().order_by('order')
     rows = ipcr.rows.all().order_by(
-        'kra__goal__category__order', 'kra__goal__order', 'kra__order'
+        'kra__goal__category__order', 'kra__goal__category__id',
+        'kra__goal__order', 'kra__goal__id',
+        'kra__order', 'kra__id'
     )
 
     context = {
@@ -652,34 +654,52 @@ def appraise_ipcr(request, ipcr_id):
 
         # --- THE MATH ENGINE ---
         total_weighted_score = 0
+        computation_data = [] # We will save this to show the breakdown
+
         for category in ipcr.template.categories.all():
-            cat_total_score = 0
-            cat_count = 0
-            for row in rows.filter(kra__goal__category=category):
-                row_scores = [float(row.dynamic_data[col.name]) for col in rater_columns if col.data_type == 'Rating' and col.name in row.dynamic_data]
-                if row_scores:
-                    cat_total_score += sum(row_scores) / len(row_scores)
-                    cat_count += 1
+            cat_total_kpi_average = 0
+            cat_kpi_count = 0
             
-            if cat_count > 0:
-                cat_average = cat_total_score / cat_count
-                weighted_cat_score = cat_average * float(category.default_weight)
+            for row in rows.filter(kra__goal__category=category):
+                # Calculate KPI Average (Q+E+T)/3
+                q = float(row.dynamic_data.get('Quality', 0))
+                e = float(row.dynamic_data.get('Efficiency', 0))
+                t = float(row.dynamic_data.get('Timeliness', 0))
+                
+                # Only average if the Rater actually inputted scores
+                if q > 0 or e > 0 or t > 0:
+                    kpi_avg = (q + e + t) / 3
+                    cat_total_kpi_average += kpi_avg
+                    cat_kpi_count += 1
+            
+            if cat_kpi_count > 0:
+                # Category Average = Sum of KPI Averages / Number of KPIs
+                cat_average = cat_total_kpi_average / cat_kpi_count
+                
+                # Apply the Category Weight (from Template or Position Matrix)
+                # For now, we use the default_weight
+                cat_weight = float(category.default_weight)
+                weighted_cat_score = cat_average * cat_weight
+                
                 total_weighted_score += weighted_cat_score
+                
+                # Store for the UI breakdown
+                computation_data.append({
+                    'category': category.name,
+                    'average': round(cat_average, 2),
+                    'weight': cat_weight,
+                    'mfo_rating': round(weighted_cat_score, 2)
+                })
         
+        # Final Rating = Sum of weighted categories divided by 100 (because weights are percentages)
         final_rating = round(total_weighted_score / 100, 2)
+        
         ipcr.final_rating = final_rating
         ipcr.status = 'Final Approved'
-        ipcr.save()
+        ipcr.save() # Note: We will need a JSON field to store computation_data in the next step if we want the Ratee to see it.
         messages.success(request, f"Appraisal saved. Final Rating: {final_rating}")
             
         return redirect('core:rater_dashboard')
-
-    context = {
-        'ipcr': ipcr,
-        'rows': rows, # Ensure this is here!
-        'all_columns': all_columns,
-    }
-    return render(request, 'core/appraise_ipcr.html', context)
 
 @login_required
 def prepare_submission(request, ipcr_id):
