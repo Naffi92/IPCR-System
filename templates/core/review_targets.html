@@ -32,34 +32,50 @@
     <div class="card shadow-sm mb-4">
         <div class="card-header bg-success text-white">Computation Breakdown</div>
         <div class="card-body">
-            <table class="table table-bordered">
+            <table class="table table-bordered text-center align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Category</th>
+                        <th>Category Average (Q/E/T)</th>
+                        <th>Percentage Allocation</th>
+                        <th>MFO Rating</th>
+                    </tr>
+                </thead>
                 <tbody>
+                    {% for item in breakdown %}
                     <tr>
-                        <td><strong>MFO Score (Goals/KRAs)</strong></td>
-                        <td>{{ ipcr.mfo_score }} / 100</td>
+                        <td class="text-start">{{ item.category }}</td>
+                        <td>{{ item.average }}</td>
+                        <td>{{ item.weight }}%</td>
+                        <td>{{ item.mfo_rating }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    {% if ipcr.template.evaluation_type == 'Staff' %}
+                    <tr>
+                        <td colspan="3" class="text-end"><strong>Overall MFO Score:</strong></td>
+                        <td><strong>{{ ipcr.mfo_score }}</strong></td>
                     </tr>
                     <tr>
-                        <td><strong>Critical Factors Score</strong></td>
-                        <td>{{ ipcr.cf_score }} / 100</td>
+                        <td colspan="3" class="text-end"><strong>Critical Factors Score (20%):</strong></td>
+                        <td><strong>{{ ipcr.cf_score }}</strong></td>
                     </tr>
+                    {% endif %}
                     <tr>
-                        <td><strong>Plus Factor</strong></td>
-                        <td>+ {{ ipcr.plus_factor_score }}</td>
+                        <td colspan="3" class="text-end"><strong>Plus Factor:</strong></td>
+                        <td><strong>+ {{ ipcr.plus_factor_score }}</strong></td>
                     </tr>
                     <tr class="table-dark">
-                        <td><strong>FINAL RATING</strong></td>
-                        <td><strong>{{ ipcr.final_rating }} / 5.00</strong></td>
+                        <td colspan="3" class="text-end"><strong>FINAL RATING:</strong></td>
+                        <td><strong>{{ ipcr.final_rating }}</strong></td>
                     </tr>
                     <tr class="table-info">
-                        <td><strong>Adjectival Rating</strong></td>
+                        <td colspan="3" class="text-end"><strong>Adjectival Rating:</strong></td>
                         <td><strong>{{ ipcr.adjectival_rating }}</strong></td>
                     </tr>
-                </tbody>
+                </tfoot>
             </table>
-            <p class="text-muted small">
-                Formula for Staff: (MFO Score × 80%) + (CF Score × 20%) + Plus Factor.<br>
-                Formula for Faculty: MFO Score + Plus Factor.
-            </p>
         </div>
     </div>
     {% endif %}

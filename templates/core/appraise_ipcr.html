@@ -74,6 +74,37 @@
             </table>
         </div>
     </div>
+
+    {% if critical_factors %}
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-warning text-dark">Critical Factors (Staff Only)</div>
+        <div class="card-body">
+            <table class="table table-bordered">
+                <thead>
+                    <tr>
+                        <th>Critical Factor</th>
+                        <th width="15%">Rating (1-5)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for cf in critical_factors %}
+                    <tr>
+                        <td><strong>{{ cf.title }}</strong><br><small class="text-muted">{{ cf.description }}</small></td>
+                        <td><input type="number" name="cf_{{ cf.id }}" class="form-control form-control-sm text-center" min="1" max="5" required></td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <label class="fw-bold">Plus Factor (Optional - enter a decimal like 0.5)</label>
+            <input type="number" step="0.01" name="plus_factor" class="form-control" value="0">
+        </div>
+    </div>  
     
     <div class="card shadow-sm mb-4">
         <div class="card-body text-center">
