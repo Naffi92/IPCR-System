@@ -39,42 +39,43 @@
                         <th>Category Average (Q/E/T)</th>
                         <th>Percentage Allocation</th>
                         <th>MFO Rating</th>
+                        <th>Average (A)</th>
                     </tr>
                 </thead>
-                <tbody>
-                    {% for item in breakdown %}
-                    <tr>
-                        <td class="text-start">{{ item.category }}</td>
-                        <td>{{ item.average }}</td>
-                        <td>{{ item.weight }}%</td>
-                        <td>{{ item.mfo_rating }}</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-                <tfoot>
-                    {% if ipcr.template.evaluation_type == 'Staff' %}
-                    <tr>
-                        <td colspan="3" class="text-end"><strong>Overall MFO Score:</strong></td>
-                        <td><strong>{{ ipcr.mfo_score }}</strong></td>
-                    </tr>
-                    <tr>
-                        <td colspan="3" class="text-end"><strong>Critical Factors Score (20%):</strong></td>
-                        <td><strong>{{ ipcr.cf_score }}</strong></td>
-                    </tr>
-                    {% endif %}
-                    <tr>
-                        <td colspan="3" class="text-end"><strong>Plus Factor:</strong></td>
-                        <td><strong>+ {{ ipcr.plus_factor_score }}</strong></td>
-                    </tr>
-                    <tr class="table-dark">
-                        <td colspan="3" class="text-end"><strong>FINAL RATING:</strong></td>
-                        <td><strong>{{ ipcr.final_rating }}</strong></td>
-                    </tr>
-                    <tr class="table-info">
-                        <td colspan="3" class="text-end"><strong>Adjectival Rating:</strong></td>
-                        <td><strong>{{ ipcr.adjectival_rating }}</strong></td>
-                    </tr>
-                </tfoot>
+            <tbody>
+                {% for item in breakdown %}
+                <tr>
+                    <td class="text-start">{{ item.category }}</td>
+                    <td>{{ item.average }}</td>
+                    <td>{{ item.weight }}%</td>
+                    <td>{{ item.mfo_rating }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                {% if ipcr.template.evaluation_type == 'Staff' %}
+                <tr>
+                    <td colspan="3" class="text-end"><strong>MFO Score:</strong></td>
+                    <td><strong>{{ ipcr.mfo_score }}</strong></td>
+                </tr>
+                <tr>
+                    <td colspan="3" class="text-end"><strong>Critical Factors Score (20%):</strong></td>
+                    <td><strong>{{ ipcr.cf_score }}</strong></td>
+                </tr>
+                {% endif %}
+                <tr>
+                    <td colspan="3" class="text-end"><strong>Plus Factor:</strong></td>
+                    <td><strong>+ {{ ipcr.plus_factor_score }}</strong></td>
+                </tr>
+                <tr class="table-dark">
+                    <td colspan="3" class="text-end"><strong>FINAL RATING:</strong></td>
+                    <td><strong>{{ ipcr.final_rating }}</strong></td>
+                </tr>
+                <tr class="table-info">
+                    <td colspan="3" class="text-end"><strong>Adjectival Rating:</strong></td>
+                    <td><strong>{{ ipcr.adjectival_rating }}</strong></td>
+                </tr>
+            </tfoot>
             </table>
         </div>
     </div>
@@ -115,6 +116,20 @@
                                             {% endwith %}
                                         </td>
                                     {% endfor %}
+                                    <td class="text-center fw-bold">
+                                        {% with rating_cols=all_columns %}
+                                            <!-- We will calculate it visually here -->
+                                            {% for col in all_columns %}
+                                                {% if col.is_rating_column %}
+                                                    <!-- Just a display placeholder, the actual math is in the breakdown -->
+                                                {% endif %}
+                                            {% endfor %}
+                                            {% if row.dynamic_data %}
+                                                <!-- This requires a custom filter or simple python, but for now we show the average from the breakdown -->
+                                                -
+                                            {% endif %}
+                                        {% endwith %}
+                                    </td>
                                 </tr>
                             {% endfor %}
                         {% endfor %}

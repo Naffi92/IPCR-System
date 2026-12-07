@@ -121,6 +121,7 @@ class TemplateColumn(models.Model):
     input_by_role = models.CharField(max_length=20, choices=INPUT_BY_CHOICES, default='Ratee') # <-- ADDED
     is_required = models.BooleanField(default=False)
     order = models.PositiveIntegerField(default=0)
+    is_rating_column = models.BooleanField(default=False, help_text="Check if this column holds the Q/E/T ratings for computation.")
 
     def __str__(self):
         return f"{self.name} ({self.input_by_role} | {self.data_type})"

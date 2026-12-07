@@ -35,7 +35,7 @@ class TemplateKRAForm(forms.ModelForm):
 class TemplateColumnForm(forms.ModelForm):
     class Meta:
         model = TemplateColumn
-        fields = ['name', 'phase_availability', 'data_type', 'input_by_role', 'is_required', 'order']
+        fields = ['name', 'phase_availability', 'data_type', 'input_by_role', 'is_required', 'is_rating_column', 'order'] # <-- ADDED
         widgets = {
             'name': forms.TextInput(attrs={'class': 'form-control'}),
             'phase_availability': forms.Select(attrs={'class': 'form-control'}),
@@ -43,12 +43,13 @@ class TemplateColumnForm(forms.ModelForm):
             'input_by_role': forms.Select(attrs={'class': 'form-control'}), # <-- ADDED
             'is_required': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'order': forms.NumberInput(attrs={'class': 'form-control'}),
+            'is_rating_column': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
         }
 
 class TemplateColumnEditForm(forms.ModelForm):
     class Meta:
         model = TemplateColumn
-        fields = ['name', 'phase_availability', 'data_type', 'input_by_role', 'is_required', 'order']
+        fields = ['name', 'phase_availability', 'data_type', 'input_by_role', 'is_required', 'is_rating_column', 'order'] # <-- ADDED
         widgets = {
             'name': forms.TextInput(attrs={'class': 'form-control'}),
             'phase_availability': forms.Select(attrs={'class': 'form-control'}),
@@ -56,6 +57,7 @@ class TemplateColumnEditForm(forms.ModelForm):
             'input_by_role': forms.Select(attrs={'class': 'form-control'}),
             'is_required': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'order': forms.NumberInput(attrs={'class': 'form-control'}),
+            'is_rating_column': forms.CheckboxInput(attrs={'class': 'form-check-input'}), # <-- ADDED
         }
 
 # Add these to the bottom of forms.py
