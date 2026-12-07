@@ -44,23 +44,30 @@
                 </thead>
             <tbody>
                 {% for item in breakdown %}
-                <tr>
-                    <td class="text-start">{{ item.category }}</td>
-                    <td>{{ item.average }}</td>
-                    <td>{{ item.weight }}%</td>
-                    <td>{{ item.mfo_rating }}</td>
-                </tr>
+                    {% if not item.is_cf %}
+                    <tr>
+                        <td class="text-start">{{ item.category }}</td>
+                        <td>{{ item.average }}</td>
+                        <td>{{ item.weight }}%</td>
+                        <td>{{ item.mfo_rating }}</td>
+                    </tr>
+                    {% endif %}
                 {% endfor %}
             </tbody>
             <tfoot>
                 {% if ipcr.template.evaluation_type == 'Staff' %}
                 <tr>
-                    <td colspan="3" class="text-end"><strong>MFO Score:</strong></td>
+                    <td colspan="3" class="text-end"><strong>MFO Total (80% Weight):</strong></td>
                     <td><strong>{{ ipcr.mfo_score }}</strong></td>
                 </tr>
                 <tr>
-                    <td colspan="3" class="text-end"><strong>Critical Factors Score (20%):</strong></td>
+                    <td colspan="3" class="text-end"><strong>Critical Factors Avg (20% Weight):</strong></td>
                     <td><strong>{{ ipcr.cf_score }}</strong></td>
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="3" class="text-end"><strong>MFO Total:</strong></td>
+                    <td><strong>{{ ipcr.mfo_score }}</strong></td>
                 </tr>
                 {% endif %}
                 <tr>

@@ -116,14 +116,11 @@ class PositionCategoryWeightForm(forms.ModelForm):
         }
 
 class TemplateSelectionForm(forms.Form):
-    template = forms.ModelChoiceField(
-        queryset=Template.objects.none(), 
-        empty_label="Select a Template...",
-        widget=forms.Select(attrs={'class': 'form-control'})
-    )
+    template = forms.ModelChoiceField(queryset=Template.objects.none(), empty_label="Select a Template...", widget=forms.Select(attrs={'class': 'form-control'}))
 
     def __init__(self, *args, **kwargs):
         user_type = kwargs.pop('user_type', None)
         super().__init__(*args, **kwargs)
         if user_type:
+            # Strictly filter by evaluation_type
             self.fields['template'].queryset = Template.objects.filter(evaluation_type=user_type)

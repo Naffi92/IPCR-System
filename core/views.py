@@ -568,13 +568,19 @@ def submit_accomplishment(request, ipcr_id):
         return redirect(f"{reverse('core:my_ipcr')}?period={ipcr.rating_period.id}")
 
     # Validation: Check if all required Ratee columns are filled
-    required_columns = ipcr.template.columns.filter(input_by_role='Ratee', phase_availability__in=['Accomplishment', 'Both'], is_required=True)
+    required_columns = ipcr.template.columns.filter(
+        input_by_role='Ratee', 
+        phase_availability__in=['Accomplishment', 'Both'], 
+        is_required=True
+    )
+    
     for row in ipcr.rows.all():
         for col in required_columns:
-            if col.name not in row.dynamic_data or not row.dynamic_data[col.name]:
-                messages.error(request, f"Missing required field: {col.name}. Please complete all required fields before submitting.")
+            # Check if the column is completely missing or empty string
+            if col.name not in row.dynamic_data or not str(row.dynamic_data[col.name]).strip():
+                messages.error(request, f"Missing required field: '{col.name}' under KRA '{row.kra.name}'. Please fill it out before submitting.")
                 return redirect(f"{reverse('core:my_ipcr')}?period={ipcr.rating_period.id}")
-
+            
     ipcr.status = 'Accomplishment Submitted'
     ipcr.save()
     messages.success(request, "Accomplishments submitted to your Rater for scoring.")
@@ -588,8 +594,8 @@ def prepare_accomplishment_submission(request, ipcr_id):
         messages.error(request, "This IPCR is not in the Accomplishment Phase.")
         return redirect(f"{reverse('core:my_ipcr')}?period={ipcr.rating_period.id}")
 
-    # Fetch employees for signatories
-    employees = Employee.objects.exclude(id=request.user.employee.id)
+    # Fetch ONLY employees who are in the 'Rater' or 'HRMO' group
+    employees = Employee.objects.filter(user__groups__name__in=['Rater', 'HRMO', 'Admin']).exclude(id=request.user.employee.id).distinct()
 
     if request.method == 'POST':
         # Save the assigned signatories
@@ -655,63 +661,72 @@ def appraise_ipcr(request, ipcr_id):
             row.dynamic_data = dynamic_data
             row.save()
 
-        # --- THE MATH ENGINE (EXACT LOGIC) ---
+        # --- THE ULTIMATE MATH ENGINE ---
         total_weighted_mfo = 0
+        total_mfo_weight = 0
         breakdown = []
-        
+        cf_total = 0
+        cf_count = 0
+
         # Step 1 & 2 & 3: Calculate KPI Averages, Category Averages, and MFO Ratings
         for category in ipcr.template.categories.all():
+            # Check if this is the CF category (we will use a naming convention for now)
+            is_cf_category = (category.name.lower() == 'critical factors')
+            
             cat_total_kpi_average = 0
             cat_kpi_count = 0
             
             for row in rows.filter(kra__goal__category=category):
-                # Get only the columns marked as is_rating_column
+                # Get ONLY the columns marked as is_rating_column
                 rating_cols = [col.name for col in all_columns if col.is_rating_column]
-                row_scores = [float(row.dynamic_data.get(col_name, 0)) for col_name in rating_cols if row.dynamic_data.get(col_name)]
+                row_scores = [float(row.dynamic_data.get(col_name, 0)) for col_name in rating_cols if row.dynamic_data.get(col_name) and float(row.dynamic_data.get(col_name, 0)) > 0]
                 
-                # Step 1: KPI Average (Sum of ratings / Number of rating columns)
                 if row_scores:
                     kpi_avg = sum(row_scores) / len(row_scores)
                     cat_total_kpi_average += kpi_avg
                     cat_kpi_count += 1
             
-            # Step 2: Category Average (Sum of KPI averages / Number of KPIs)
             if cat_kpi_count > 0:
                 cat_average = cat_total_kpi_average / cat_kpi_count
                 
-                # Step 3: MFO Rating (Category Average * Category Allotted %)
-                cat_weight = float(category.default_weight)
-                mfo_rating = cat_average * (cat_weight / 100) # Divide by 100 to keep it on a 1-5 scale
-                
-                total_weighted_mfo += mfo_rating
-                
-                breakdown.append({
-                    'category': category.name,
-                    'average': round(cat_average, 2),
-                    'weight': cat_weight,
-                    'mfo_rating': round(mfo_rating, 2)
-                })
+                if is_cf_category:
+                    # For CF, we just store the average (no weight applied here)
+                    cf_total += cat_average
+                    cf_count += 1
+                    breakdown.append({
+                        'category': category.name,
+                        'average': round(cat_average, 2),
+                        'weight': 0,
+                        'mfo_rating': 0,
+                        'is_cf': True
+                    })
+                else:
+                    # Step 3: MFO Rating (Category Average * Category Allotted %)
+                    cat_weight = float(category.default_weight)
+                    mfo_rating = cat_average * (cat_weight / 100)
+                    
+                    total_weighted_mfo += mfo_rating
+                    total_mfo_weight += cat_weight
+                    
+                    breakdown.append({
+                        'category': category.name,
+                        'average': round(cat_average, 2),
+                        'weight': cat_weight,
+                        'mfo_rating': round(mfo_rating, 2),
+                        'is_cf': False
+                    })
+
+        # Calculate Final CF Average if applicable
+        cf_average = (cf_total / cf_count) if cf_count > 0 else 0
 
         # Step 4: Final Rating Process
-        cf_score = 0
         plus_factor = float(request.POST.get('plus_factor', 0))
         
         if ipcr.template.evaluation_type == 'Staff':
-            # Calculate CF
-            cf_total = 0
-            cf_count = 0
-            for cf in ipcr.template.critical_factors.all():
-                val = float(request.POST.get(f'cf_{cf.id}', 0))
-                if val > 0:
-                    cf_total += val
-                    cf_count += 1
-            if cf_count > 0:
-                cf_score = cf_total / cf_count # CF Average (1-5 scale)
-
-            # Staff Math: (MFO * 80%) + (CF * 20%) + Plus Factor
-            final_rating = (total_weighted_mfo * 0.80) + (cf_score * 0.20) + plus_factor
+            # Staff Math: (MFO Sum * 80%) + (CF Average * 20%) + Plus Factor
+            final_rating = (total_weighted_mfo * 0.80) + (cf_average * 0.20) + plus_factor
         else:
-            # Faculty Math: MFO + Plus Factor
+            # Faculty Math: MFO Sum + Plus Factor
             final_rating = total_weighted_mfo + plus_factor
 
         # Step 5: Adjectival Rating
@@ -723,7 +738,7 @@ def appraise_ipcr(request, ipcr_id):
 
         # Save all results
         ipcr.mfo_score = round(total_weighted_mfo, 2)
-        ipcr.cf_score = round(cf_score, 2)
+        ipcr.cf_score = round(cf_average, 2)
         ipcr.plus_factor_score = plus_factor
         ipcr.final_rating = round(final_rating, 2)
         ipcr.adjectival_rating = adjectival
