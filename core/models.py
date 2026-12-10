@@ -65,6 +65,8 @@ class Template(models.Model):
     evaluation_type = models.CharField(max_length=20, choices=EVALUATION_TYPES, default='Faculty') # <-- ADD THIS
     applicable_to = models.CharField(max_length=20, choices=[('Faculty', 'Faculty'), ('Staff', 'Staff')])
     staff_split_percentage = models.PositiveIntegerField(default=80, help_text="The percentage for MFOs (e.g., 80 for 80/20 split).")
+    mfo_weight_percentage = models.DecimalField(max_digits=5, decimal_places=2, default=80.00)
+    cf_weight_percentage = models.DecimalField(max_digits=5, decimal_places=2, default=20.00)
 
     def __str__(self):
         return f"{self.name} ({self.evaluation_type})"
@@ -123,6 +125,7 @@ class TemplateColumn(models.Model):
     is_required = models.BooleanField(default=False)
     order = models.PositiveIntegerField(default=0)
     is_rating_column = models.BooleanField(default=False, help_text="Check if this column holds the Q/E/T ratings for computation.")
+    is_cf_column = models.BooleanField(default=False, help_text="Check if this column is specifically for Critical Factors.")
 
     def __str__(self):
         return f"{self.name} ({self.input_by_role} | {self.data_type})"

@@ -56,11 +56,24 @@
                                                         {{ val|get_item:col.name|default:"-" }}
                                                     {% endwith %}
                                                 {% else %}
-                                                    <!-- Input for Rater -->
-                                                    {% if col.data_type == 'Rating' %}
-                                                        <input type="number" name="row_{{ row.id }}_col_{{ col.id }}" class="form-control form-control-sm text-center" min="1" max="5" {% if col.is_required %}required{% endif %}>
+                                                    <!-- If it's a CF Category, ONLY show columns marked as is_cf_column -->
+                                                    {% if row.kra.goal.category.is_critical_factor %}
+                                                        {% if col.is_cf_column %}
+                                                            {% if col.data_type == 'Rating' %}
+                                                                <input type="number" name="row_{{ row.id }}_col_{{ col.id }}" class="form-control form-control-sm text-center" min="1" max="5" {% if col.is_required %}required{% endif %}>
+                                                            {% else %}
+                                                                <input type="text" name="row_{{ row.id }}_col_{{ col.id }}" class="form-control form-control-sm" {% if col.is_required %}required{% endif %}>
+                                                            {% endif %}
+                                                        {% else %}
+                                                            -
+                                                        {% endif %}
                                                     {% else %}
-                                                        <input type="text" name="row_{{ row.id }}_col_{{ col.id }}" class="form-control form-control-sm" {% if col.is_required %}required{% endif %}>
+                                                        <!-- For MFO Categories, show all Rater inputs -->
+                                                        {% if col.data_type == 'Rating' %}
+                                                            <input type="number" name="row_{{ row.id }}_col_{{ col.id }}" class="form-control form-control-sm text-center" min="1" max="5" {% if col.is_required %}required{% endif %}>
+                                                        {% else %}
+                                                            <input type="text" name="row_{{ row.id }}_col_{{ col.id }}" class="form-control form-control-sm" {% if col.is_required %}required{% endif %}>
+                                                        {% endif %}
                                                     {% endif %}
                                                 {% endif %}
                                             </td>

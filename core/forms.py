@@ -114,5 +114,5 @@ class TemplateSelectionForm(forms.Form):
         user_type = kwargs.pop('user_type', None)
         super().__init__(*args, **kwargs)
         if user_type:
-            # Strictly filter by evaluation_type
-            self.fields['template'].queryset = Template.objects.filter(evaluation_type=user_type)
+            # Ensure exact case match and strip whitespace
+            self.fields['template'].queryset = Template.objects.filter(evaluation_type__iexact=user_type.strip())

@@ -704,12 +704,18 @@ def appraise_ipcr(request, ipcr_id):
         # Calculate Final CF Average
         cf_average = (cf_total / cf_count) if cf_count > 0 else 0
 
+        # Get the CF Category Weight (e.g., 20%)
+        cf_category = ipcr.template.categories.filter(is_critical_factor=True).first()
+        cf_weight = float(cf_category.default_weight) if cf_category else 0
+
         # Step 4: Final Rating Process
         plus_factor = float(request.POST.get('plus_factor', 0))
         
         if ipcr.template.evaluation_type == 'Staff':
-            # Staff Math: (MFO * 80%) + (CF * 20%) + Plus Factor
-            final_rating = (total_weighted_mfo * 0.80) + (cf_average * 0.20) + plus_factor
+            # Dynamic Staff Math
+            mfo_weight = float(ipcr.template.mfo_weight_percentage) / 100
+            cf_weight = float(ipcr.template.cf_weight_percentage) / 100
+            final_rating = (total_weighted_mfo * mfo_weight) + (cf_average * cf_weight) + plus_factor
         else:
             # Faculty Math
             final_rating = total_weighted_mfo + plus_factor
