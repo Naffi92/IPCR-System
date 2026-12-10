@@ -14,16 +14,29 @@
         <div class="card shadow-sm mb-4 border-primary">
             <div class="card-header bg-primary text-white">1. Add Category (Instruction, Research, GOALS, etc.)</div>
             <div class="card-body">
-                <form method="post" action="{% url 'core:add_category' template.id %}" class="row g-2 align-items-center">
+                <form method="post" action="{% url 'core:add_category' template.id %}" class="row g-2 align-items-end">
                     {% csrf_token %}
-                    <div class="col-md-4">{{ category_form.name }}</div>
-                    <div class="col-md-2">{{ category_form.default_weight }}</div>
-                    <div class="col-md-3 form-check ms-2">
-                        {{ category_form.is_critical_factor }}
-                        <label class="form-check-label small fw-bold">Is Critical Factor?</label>
+                    <div class="col-md-4">
+                        <label class="small fw-bold mb-1">Category Name</label>
+                        {{ category_form.name }}
                     </div>
-                    <div class="col-md-1">{{ category_form.order }}</div>
-                    <div class="col-md-2"><button type="submit" class="btn btn-primary w-100">Add</button></div>
+                    <div class="col-md-2">
+                        <label class="small fw-bold mb-1">Weight (%)</label>
+                        {{ category_form.default_weight }}
+                    </div>
+                    <div class="col-md-2">
+                        <label class="small fw-bold mb-1">Order</label>
+                        {{ category_form.order }}
+                    </div>
+                    <div class="col-md-3">
+                        <div class="form-check form-switch mt-2">
+                            {{ category_form.is_critical_factor }}
+                            <label class="form-check-label fw-bold ms-2">Is Critical Factor?</label>
+                        </div>
+                    </div>
+                    <div class="col-md-1">
+                        <button type="submit" class="btn btn-primary w-100">Add</button>
+                    </div>
                 </form>
             </div>
         </div>

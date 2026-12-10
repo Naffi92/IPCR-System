@@ -74,16 +74,6 @@ class TemplateCategoryEditForm(forms.ModelForm):
             'order': forms.NumberInput(attrs={'class': 'form-control'}),
         }
 
-class TemplateCategoryForm(forms.ModelForm):
-    class Meta:
-        model = TemplateCategory
-        fields = ['name', 'default_weight', 'order']
-        widgets = {
-            'name': forms.TextInput(attrs={'class': 'form-control'}),
-            'default_weight': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}),
-            'order': forms.NumberInput(attrs={'class': 'form-control'}),
-        }
-
 class TemplateGoalForm(forms.ModelForm):
     class Meta:
         model = TemplateGoal
