@@ -14,11 +14,15 @@
         <div class="card shadow-sm mb-4 border-primary">
             <div class="card-header bg-primary text-white">1. Add Category (Instruction, Research, GOALS, etc.)</div>
             <div class="card-body">
-                <form method="post" action="{% url 'core:add_category' template.id %}" class="row g-2">
+                <form method="post" action="{% url 'core:add_category' template.id %}" class="row g-2 align-items-center">
                     {% csrf_token %}
-                    <div class="col-md-5">{{ category_form.name }}</div>
-                    <div class="col-md-3">{{ category_form.default_weight }}</div>
-                    <div class="col-md-2">{{ category_form.order }}</div>
+                    <div class="col-md-4">{{ category_form.name }}</div>
+                    <div class="col-md-2">{{ category_form.default_weight }}</div>
+                    <div class="col-md-3 form-check ms-2">
+                        {{ category_form.is_critical_factor }}
+                        <label class="form-check-label small fw-bold">Is Critical Factor?</label>
+                    </div>
+                    <div class="col-md-1">{{ category_form.order }}</div>
                     <div class="col-md-2"><button type="submit" class="btn btn-primary w-100">Add</button></div>
                 </form>
             </div>

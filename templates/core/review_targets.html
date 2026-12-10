@@ -46,7 +46,7 @@
                 {% for item in breakdown %}
                     {% if not item.is_cf %}
                     <tr>
-                        <td class="text-start">{{ item.category }}</td>
+                        <td class="text-start fw-bold">{{ item.category }}</td>
                         <td>{{ item.average }}</td>
                         <td>{{ item.weight }}%</td>
                         <td>{{ item.mfo_rating }}</td>
@@ -57,12 +57,16 @@
             <tfoot>
                 {% if ipcr.template.evaluation_type == 'Staff' %}
                 <tr>
-                    <td colspan="3" class="text-end"><strong>MFO Total (80% Weight):</strong></td>
+                    <td colspan="3" class="text-end"><strong>MFO Total:</strong></td>
                     <td><strong>{{ ipcr.mfo_score }}</strong></td>
                 </tr>
                 <tr>
-                    <td colspan="3" class="text-end"><strong>Critical Factors Avg (20% Weight):</strong></td>
-                    <td><strong>{{ ipcr.cf_score }}</strong></td>
+                    <td colspan="3" class="text-end"><strong>MFO Total (80%):</strong></td>
+                    <td><strong>{% widthratio ipcr.mfo_score 100 80 %}</strong></td>
+                </tr>
+                <tr>
+                    <td colspan="3" class="text-end"><strong>CF Average (20%):</strong></td>
+                    <td><strong>{{ ipcr.cf_score }} ({% widthratio ipcr.cf_score 100 20 %})</strong></td>
                 </tr>
                 {% else %}
                 <tr>

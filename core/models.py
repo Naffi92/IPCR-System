@@ -71,10 +71,10 @@ class Template(models.Model):
 
 
 class TemplateCategory(models.Model):
-    """The math buckets: Instruction, Research, GOALS, CORE, SUPPORT"""
-    template = models.ForeignKey(Template, on_delete=models.CASCADE, related_name='categories')
+    template = models.ForeignKey('Template', on_delete=models.CASCADE, related_name='categories')
     name = models.CharField(max_length=100) 
-    default_weight = models.DecimalField(max_digits=5, decimal_places=2, default=0.00, help_text="Default weight (e.g., 55.00). Overridden by Position if applicable.")
+    default_weight = models.DecimalField(max_digits=5, decimal_places=2, default=0.00)
+    is_critical_factor = models.BooleanField(default=False) # <-- MUST BE HERE
     order = models.PositiveIntegerField(default=0)
 
     def __str__(self):
@@ -85,6 +85,7 @@ class TemplateGoal(models.Model):
     category = models.ForeignKey(TemplateCategory, on_delete=models.CASCADE, related_name='goals', null=True, blank=True) # <-- ADDED null=True, blank=True
     name = models.CharField(max_length=250)
     order = models.PositiveIntegerField(default=0)
+    is_critical_factor = models.BooleanField(default=False, help_text="Check this if this category is for Critical Factors (Staff).")
 
     def __str__(self):
         return f"{self.name} (Under {self.category.name if self.category else 'No Category'})"

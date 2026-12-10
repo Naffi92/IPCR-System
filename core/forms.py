@@ -16,10 +16,11 @@ class TemplateForm(forms.ModelForm):
 class TemplateCategoryForm(forms.ModelForm):
     class Meta:
         model = TemplateCategory
-        fields = ['name', 'default_weight', 'order'] # <-- CHANGED HERE
+        fields = ['name', 'default_weight', 'is_critical_factor', 'order']
         widgets = {
             'name': forms.TextInput(attrs={'class': 'form-control'}),
-            'default_weight': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}), # <-- CHANGED HERE
+            'default_weight': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}),
+            'is_critical_factor': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'order': forms.NumberInput(attrs={'class': 'form-control'}),
         }
 
@@ -65,10 +66,11 @@ class TemplateColumnEditForm(forms.ModelForm):
 class TemplateCategoryEditForm(forms.ModelForm):
     class Meta:
         model = TemplateCategory
-        fields = ['name', 'default_weight', 'order']
+        fields = ['name', 'default_weight', 'is_critical_factor', 'order']
         widgets = {
             'name': forms.TextInput(attrs={'class': 'form-control'}),
             'default_weight': forms.NumberInput(attrs={'class': 'form-control', 'step': '0.01'}),
+            'is_critical_factor': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'order': forms.NumberInput(attrs={'class': 'form-control'}),
         }
 
