@@ -6,11 +6,12 @@ from .models import RatingPeriod, PositionCategoryWeight
 class TemplateForm(forms.ModelForm):
     class Meta:
         model = Template
-        fields = ['name', 'description', 'applicable_to']
+        # Ensure we use 'evaluation_type', not 'applicable_to'
+        fields = ['name', 'description', 'evaluation_type', 'mfo_weight_percentage', 'cf_weight_percentage']
         widgets = {
-            'name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'e.g., Faculty Template 2026'}),
+            'name': forms.TextInput(attrs={'class': 'form-control'}),
             'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 2}),
-            'applicable_to': forms.Select(attrs={'class': 'form-control'}),
+            'evaluation_type': forms.Select(attrs={'class': 'form-control'}),
         }
 
 class TemplateCategoryForm(forms.ModelForm):
@@ -36,29 +37,32 @@ class TemplateKRAForm(forms.ModelForm):
 class TemplateColumnForm(forms.ModelForm):
     class Meta:
         model = TemplateColumn
-        fields = ['name', 'phase_availability', 'data_type', 'input_by_role', 'is_required', 'is_rating_column', 'order'] # <-- ADDED
-        widgets = {
-            'name': forms.TextInput(attrs={'class': 'form-control'}),
-            'phase_availability': forms.Select(attrs={'class': 'form-control'}),
-            'data_type': forms.Select(attrs={'class': 'form-control'}),
-            'input_by_role': forms.Select(attrs={'class': 'form-control'}), # <-- ADDED
-            'is_required': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
-            'order': forms.NumberInput(attrs={'class': 'form-control'}),
-            'is_rating_column': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
-        }
-
-class TemplateColumnEditForm(forms.ModelForm):
-    class Meta:
-        model = TemplateColumn
-        fields = ['name', 'phase_availability', 'data_type', 'input_by_role', 'is_required', 'is_rating_column', 'order'] # <-- ADDED
+        # MUST include both is_rating_column and is_cf_column
+        fields = ['name', 'phase_availability', 'data_type', 'input_by_role', 'is_required', 'is_rating_column', 'is_cf_column', 'order']
         widgets = {
             'name': forms.TextInput(attrs={'class': 'form-control'}),
             'phase_availability': forms.Select(attrs={'class': 'form-control'}),
             'data_type': forms.Select(attrs={'class': 'form-control'}),
             'input_by_role': forms.Select(attrs={'class': 'form-control'}),
             'is_required': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'is_rating_column': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'is_cf_column': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
             'order': forms.NumberInput(attrs={'class': 'form-control'}),
-            'is_rating_column': forms.CheckboxInput(attrs={'class': 'form-check-input'}), # <-- ADDED
+        }
+
+class TemplateColumnEditForm(forms.ModelForm):
+    class Meta:
+        model = TemplateColumn
+        fields = ['name', 'phase_availability', 'data_type', 'input_by_role', 'is_required', 'is_rating_column', 'is_cf_column', 'order']
+        widgets = {
+            'name': forms.TextInput(attrs={'class': 'form-control'}),
+            'phase_availability': forms.Select(attrs={'class': 'form-control'}),
+            'data_type': forms.Select(attrs={'class': 'form-control'}),
+            'input_by_role': forms.Select(attrs={'class': 'form-control'}),
+            'is_required': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'is_rating_column': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'is_cf_column': forms.CheckboxInput(attrs={'class': 'form-check-input'}),
+            'order': forms.NumberInput(attrs={'class': 'form-control'}),
         }
 
 # Add these to the bottom of forms.py

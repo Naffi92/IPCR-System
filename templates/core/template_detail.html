@@ -6,6 +6,35 @@
     <h2>Manage: {{ template.name }}</h2>
     <a href="{% url 'core:template_dashboard' %}" class="btn btn-secondary">&larr; Back to Templates</a>
 </div>
+{% if template.evaluation_type == 'Staff' %}
+<div class="card shadow-sm mb-4 border-warning">
+    <div class="card-header bg-warning text-dark">
+        <strong>Template Settings (Dynamic Weights)</strong>
+    </div>
+    <div class="card-body">
+        <!-- ONLY SHOW THIS IF IT IS A STAFF TEMPLATE -->
+        <form method="post" action="{% url 'core:edit_template' template.id %}">
+            {% csrf_token %}
+            <div class="row align-items-end">
+                <div class="col-md-4">
+                    <label class="small fw-bold">MFO Weight (%)</label>
+                    <input type="number" step="0.01" name="mfo_weight_percentage" class="form-control" value="{{ template.mfo_weight_percentage }}">
+                </div>
+                
+                
+                <div class="col-md-4">
+                    <label class="small fw-bold text-danger">CF Weight (%)</label>
+                    <input type="number" step="0.01" name="cf_weight_percentage" class="form-control" value="{{ template.cf_weight_percentage }}">
+                </div>
+                                
+                <div class="col-md-4">
+                    <button type="submit" class="btn btn-warning w-100">Update Weights</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+{% endif %}
 
 <div class="row align-items-start">
     <!-- LEFT SIDE: Categories, Goals, KRAs -->
@@ -141,12 +170,13 @@
                     </div>
                     <!-- ADD THIS -->
                     <div class="mb-2 form-check ms-2">
-                        {{ column_form.is_rating_column }}
-                        <label class="form-check-label small fw-bold">Is Rating Column (For Math)</label>
-                    </div>
-                    <div class="mb-2 form-check ms-2">
                         {{ column_form.is_cf_column }}
                         <label class="form-check-label small fw-bold">Is CF Column?</label>
+                    </div>
+                    <!-- ADD THIS -->
+                    <div class="mb-2 form-check ms-2">
+                        {{ column_form.is_rating_column }}
+                        <label class="form-check-label small fw-bold">Is Rating Column (For Math)</label>
                     </div>
                     <div class="mb-2">
                         <label class="small fw-bold">Order</label>
