@@ -20,91 +20,95 @@
 
 <form method="post" id="appraiseForm">
     {% csrf_token %}
+    <!-- TABLE 1: MFOs -->
     <div class="card shadow-sm mb-4">
+        <div class="card-header bg-dark text-white">MFO / Targets</div>
         <div class="card-body p-0">
             <table class="table table-bordered table-sm mb-0">
                 <thead class="table-light text-center">
                     <tr>
                         {% for col in all_columns %}
-                            <th>{{ col.name }}</th>
+                            {% if not col.is_cf_column %}
+                                <th>{{ col.name }}</th>
+                            {% endif %}
                         {% endfor %}
                     </tr>
                 </thead>
                 <tbody>
-                    {% regroup rows by kra.goal.category as category_list %}
-                    {% for category in category_list %}
-                        <tr class="table-dark">
-                            <td colspan="100%"><strong>CATEGORY: {{ category.grouper.name }}</strong></td>
-                        </tr>
-                        {% regroup category.list by kra.goal as goal_list %}
-                        {% for goal in goal_list %}
-                            <tr class="table-secondary">
-                                <td colspan="100%"><strong>Goal: {{ goal.grouper.name }}</strong></td>
-                            </tr>
-                            {% regroup goal.list by kra as kra_list %}
-                            {% for kra in kra_list %}
-                                <tr class="table-info">
-                                    <td colspan="100%"><strong>KRA: {{ kra.grouper.name }}</strong></td>
-                                </tr>
-                                {% for row in kra.list %}
-                                    <tr>
-                                        {% for col in all_columns %}
-                                            <td>
-                                                {% if col.input_by_role == 'Ratee' %}
-                                                    <!-- Read-only for Ratee inputs -->
-                                                    {% with val=row.dynamic_data|default_if_none:'' %}
-                                                        {{ val|get_item:col.name|default:"-" }}
-                                                    {% endwith %}
-                                                {% else %}
-                                                    <!-- If it's a CF Category, ONLY show columns marked as is_cf_column -->
-                                                    {% if row.kra.goal.category.is_critical_factor %}
-                                                        {% if col.is_cf_column %}
-                                                            {% if col.data_type == 'Rating' %}
-                                                                <input type="number" name="row_{{ row.id }}_col_{{ col.id }}" class="form-control form-control-sm text-center" min="1" max="5" {% if col.is_required %}required{% endif %}>
+                    {% for category in ipcr.template.categories.all %}
+                        {% if not category.is_critical_factor %}
+                            {% for goal in category.goals.all %}
+                                {% for kra in goal.kras.all %}
+                                    {% for row in rows %}
+                                        {% if row.kra.id == kra.id %}
+                                            <tr>
+                                                {% for col in all_columns %}
+                                                    {% if not col.is_cf_column %}
+                                                        <td>
+                                                            {% if col.input_by_role == 'Ratee' %}
+                                                                {% with val=row.dynamic_data|default_if_none:'' %}{{ val|get_item:col.name|default:"-" }}{% endwith %}
                                                             {% else %}
-                                                                <input type="text" name="row_{{ row.id }}_col_{{ col.id }}" class="form-control form-control-sm" {% if col.is_required %}required{% endif %}>
+                                                                {% if col.data_type == 'Rating' %}
+                                                                    <input type="number" name="row_{{ row.id }}_col_{{ col.id }}" class="form-control form-control-sm text-center" min="1" max="5" required>
+                                                                {% else %}
+                                                                    <input type="text" name="row_{{ row.id }}_col_{{ col.id }}" class="form-control form-control-sm">
+                                                                {% endif %}
                                                             {% endif %}
-                                                        {% else %}
-                                                            -
-                                                        {% endif %}
-                                                    {% else %}
-                                                        <!-- For MFO Categories, show all Rater inputs -->
-                                                        {% if col.data_type == 'Rating' %}
-                                                            <input type="number" name="row_{{ row.id }}_col_{{ col.id }}" class="form-control form-control-sm text-center" min="1" max="5" {% if col.is_required %}required{% endif %}>
-                                                        {% else %}
-                                                            <input type="text" name="row_{{ row.id }}_col_{{ col.id }}" class="form-control form-control-sm" {% if col.is_required %}required{% endif %}>
-                                                        {% endif %}
+                                                        </td>
                                                     {% endif %}
-                                                {% endif %}
-                                            </td>
-                                        {% endfor %}
-                                    </tr>
+                                                {% endfor %}
+                                            </tr>
+                                        {% endif %}
+                                    {% endfor %}
                                 {% endfor %}
                             {% endfor %}
-                        {% endfor %}
+                        {% endif %}
                     {% endfor %}
                 </tbody>
             </table>
         </div>
     </div>
 
-    {% if critical_factors %}
+    <!-- TABLE 2: Critical Factors (Only show if Staff and CF KRAs exist) -->
+    {% if ipcr.template.evaluation_type == 'Staff' %}
     <div class="card shadow-sm mb-4">
-        <div class="card-header bg-warning text-dark">Critical Factors (Staff Only)</div>
-        <div class="card-body">
-            <table class="table table-bordered">
-                <thead>
+        <div class="card-header bg-warning text-dark">Critical Factors</div>
+        <div class="card-body p-0">
+            <table class="table table-bordered table-sm mb-0">
+                <thead class="table-light text-center">
                     <tr>
-                        <th>Critical Factor</th>
-                        <th width="15%">Rating (1-5)</th>
+                        {% for col in all_columns %}
+                            {% if col.is_cf_column %}
+                                <th>{{ col.name }}</th>
+                            {% endif %}
+                        {% endfor %}
                     </tr>
                 </thead>
                 <tbody>
-                    {% for cf in critical_factors %}
-                    <tr>
-                        <td><strong>{{ cf.title }}</strong><br><small class="text-muted">{{ cf.description }}</small></td>
-                        <td><input type="number" name="cf_{{ cf.id }}" class="form-control form-control-sm text-center" min="1" max="5" required></td>
-                    </tr>
+                    {% for category in ipcr.template.categories.all %}
+                        {% if category.is_critical_factor %}
+                            {% for goal in category.goals.all %}
+                                {% for kra in goal.kras.all %}
+                                    {% for row in rows %}
+                                        {% if row.kra.id == kra.id %}
+                                            <tr>
+                                                {% for col in all_columns %}
+                                                    {% if col.is_cf_column %}
+                                                        <td>
+                                                            {% if col.data_type == 'Rating' %}
+                                                                <input type="number" name="row_{{ row.id }}_col_{{ col.id }}" class="form-control form-control-sm text-center" min="1" max="5" required>
+                                                            {% else %}
+                                                                <input type="text" name="row_{{ row.id }}_col_{{ col.id }}" class="form-control form-control-sm">
+                                                            {% endif %}
+                                                        </td>
+                                                    {% endif %}
+                                                {% endfor %}
+                                            </tr>
+                                        {% endif %}
+                                    {% endfor %}
+                                {% endfor %}
+                            {% endfor %}
+                        {% endif %}
                     {% endfor %}
                 </tbody>
             </table>

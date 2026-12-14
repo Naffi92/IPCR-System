@@ -56,8 +56,8 @@ def template_detail(request, template_id):
     categories = template.categories.all().order_by('order')
     columns = template.columns.all().order_by('order')
     
-    # Calculate remaining weight
-    total_weight = sum(cat.default_weight for cat in categories)
+    # Calculate remaining weight EXCLUDING Critical Factors
+    total_weight = sum(cat.default_weight for cat in categories if not cat.is_critical_factor)
     remaining_weight = 100 - total_weight
     
     context = {
@@ -349,7 +349,8 @@ def add_ipcr_row(request, ipcr_id):
         messages.success(request, "Target added successfully.")
         return redirect(f"{reverse('core:my_ipcr')}?period={ipcr.rating_period.id}")
 
-    categories = ipcr.template.categories.all().prefetch_related('goals__kras')
+    # Only show MFO categories to the Ratee
+    categories = ipcr.template.categories.filter(is_critical_factor=False).prefetch_related('goals__kras')
 
     context = {
         'ipcr': ipcr,

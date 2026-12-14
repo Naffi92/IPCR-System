@@ -7,7 +7,7 @@ class TemplateForm(forms.ModelForm):
     class Meta:
         model = Template
         # Ensure we use 'evaluation_type', not 'applicable_to'
-        fields = ['name', 'description', 'evaluation_type', 'mfo_weight_percentage', 'cf_weight_percentage']
+        fields = ['name', 'description', 'evaluation_type']
         widgets = {
             'name': forms.TextInput(attrs={'class': 'form-control'}),
             'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 2}),
