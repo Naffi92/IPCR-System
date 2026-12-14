@@ -97,6 +97,7 @@ class TemplateKRA(models.Model):
     """Key Result Areas under a Goal"""
     goal = models.ForeignKey(TemplateGoal, on_delete=models.CASCADE, related_name='kras', null=True, blank=True) # <-- ADDED null=True, blank=True
     name = models.CharField(max_length=250) 
+    description = models.TextField(blank=True, null=True) # <-- ADD THIS
     order = models.PositiveIntegerField(default=0)
 
     def __str__(self):

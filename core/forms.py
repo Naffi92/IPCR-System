@@ -28,10 +28,11 @@ class TemplateCategoryForm(forms.ModelForm):
 class TemplateKRAForm(forms.ModelForm):
     class Meta:
         model = TemplateKRA
-        fields = ['name']
+        fields = ['name', 'description', 'order'] # <-- ADD DESCRIPTION
         widgets = {
             'name': forms.TextInput(attrs={'class': 'form-control'}),
-            # 'order': forms.NumberInput(attrs={'class': 'form-control'}),
+            'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 2}), # <-- ADD THIS
+            'order': forms.NumberInput(attrs={'class': 'form-control'}),
         }
 
 class TemplateColumnForm(forms.ModelForm):

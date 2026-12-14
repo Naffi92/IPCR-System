@@ -635,6 +635,15 @@ def appraise_ipcr(request, ipcr_id):
         messages.warning(request, "This IPCR is not ready for appraisal.")
         return redirect('core:rater_dashboard')
 
+    # AUTO-CREATE CF ROWS so the Rater has something to score
+    if ipcr.template.evaluation_type == 'Staff':
+        cf_kras = TemplateKRA.objects.filter(
+            goal__category__template=ipcr.template, 
+            goal__category__is_critical_factor=True
+        )
+        for kra in cf_kras:
+            IPCRRow.objects.get_or_create(ipcr=ipcr, kra=kra)
+
     rows = ipcr.rows.all().order_by('kra__goal__category__order', 'kra__goal__order', 'kra__order')
     all_columns = ipcr.template.columns.all().order_by('order')
     rater_columns = all_columns.filter(input_by_role='Rater', phase_availability__in=['Accomplishment', 'Both'])
@@ -671,10 +680,8 @@ def appraise_ipcr(request, ipcr_id):
         employee_position = ipcr.employee.position
 
         for category in ipcr.template.categories.all():
-            # USE THE BOOLEAN FLAG
             is_cf_category = category.is_critical_factor
             
-            # CHECK THE MATRIX FIRST, FALLBACK TO DEFAULT
             matrix_weight = PositionCategoryWeight.objects.filter(position=employee_position, category=category).first()
             cat_weight = float(matrix_weight.weight_percentage) if matrix_weight else float(category.default_weight)
 
@@ -702,23 +709,15 @@ def appraise_ipcr(request, ipcr_id):
                     total_weighted_mfo += mfo_rating
                     breakdown.append({'category': category.name, 'average': round(cat_average, 2), 'weight': cat_weight, 'mfo_rating': round(mfo_rating, 2), 'is_cf': False})
 
-        # Calculate Final CF Average
         cf_average = (cf_total / cf_count) if cf_count > 0 else 0
 
-        # Get the CF Category Weight (e.g., 20%)
-        cf_category = ipcr.template.categories.filter(is_critical_factor=True).first()
-        cf_weight = float(cf_category.default_weight) if cf_category else 0
-
-        # Step 4: Final Rating Process
         plus_factor = float(request.POST.get('plus_factor', 0))
         
         if ipcr.template.evaluation_type == 'Staff':
-            # Dynamic Staff Math
             mfo_weight = float(ipcr.template.mfo_weight_percentage) / 100
             cf_weight = float(ipcr.template.cf_weight_percentage) / 100
             final_rating = (total_weighted_mfo * mfo_weight) + (cf_average * cf_weight) + plus_factor
         else:
-            # Faculty Math
             final_rating = total_weighted_mfo + plus_factor
 
         # Step 5: Adjectival Rating
