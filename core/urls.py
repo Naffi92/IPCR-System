@@ -65,4 +65,6 @@ urlpatterns = [
     path('my-ipcr/<int:ipcr_id>/prepare-submission/', views.prepare_submission, name='prepare_submission'),
     path('my-ipcr/<int:ipcr_id>/prepare-accomplishment/', views.prepare_accomplishment_submission, name='prepare_accomplishment_submission'),
 
+        path('templates/<int:template_id>/update-weights/', views.update_template_weights, name='update_template_weights'),
+
 ]

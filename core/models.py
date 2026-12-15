@@ -67,6 +67,7 @@ class Template(models.Model):
     staff_split_percentage = models.PositiveIntegerField(default=80, help_text="The percentage for MFOs (e.g., 80 for 80/20 split).")
     mfo_weight_percentage = models.DecimalField(max_digits=5, decimal_places=2, default=80.00)
     cf_weight_percentage = models.DecimalField(max_digits=5, decimal_places=2, default=20.00)
+    pf_weight_percentage = models.DecimalField(max_digits=5, decimal_places=2, default=5.00) # <-- ADD THIS
 
     def __str__(self):
         return f"{self.name} ({self.evaluation_type})"
@@ -198,6 +199,10 @@ class IPCR(BaseDocument):
     plus_factor_score = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True) # <-- ADD THIS
     mfo_score = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True) # <-- ADD THIS
     cf_score = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True) # <-- ADD THIS
+
+    plus_factor_details = models.TextField(blank=True, null=True) # Ratee input
+    plus_factor_rating = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True) # Rater input (1-5)
+    plus_factor_score = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True) # Computed contribution
 
 class IPCRRow(models.Model):
     """Represents a single row of output/KPI in the IPCR"""

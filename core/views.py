@@ -610,6 +610,8 @@ def prepare_accomplishment_submission(request, ipcr_id):
         ipcr.recommender_role = request.POST.get('recommender_role')
         ipcr.final_rater_role = request.POST.get('final_rater_role')
 
+        ipcr.plus_factor_details = request.POST.get('plus_factor_details', '').strip()
+
         ipcr.status = 'Accomplishment Submitted'
         ipcr.save()
         
@@ -786,3 +788,14 @@ def prepare_submission(request, ipcr_id):
         'employees': employees,
     }
     return render(request, 'core/prepare_submission.html', context)
+
+@role_required('HRMO')
+def update_template_weights(request, template_id):
+    template = get_object_or_404(Template, id=template_id)
+    if request.method == 'POST':
+        template.mfo_weight_percentage = request.POST.get('mfo_weight_percentage', template.mfo_weight_percentage)
+        template.cf_weight_percentage = request.POST.get('cf_weight_percentage', template.cf_weight_percentage)
+        template.pf_weight_percentage = request.POST.get('pf_weight_percentage', template.pf_weight_percentage)
+        template.save()
+        messages.success(request, "Template weights updated.")
+    return redirect('core:template_detail', template_id=template.id)
