@@ -131,10 +131,23 @@
                     <!-- Add KRA Form -->
                     <form method="post" action="{% url 'core:add_kra' goal.id %}" class="row g-2 mt-2">
                         {% csrf_token %}
-                        <div class="col-md-4"><input type="text" name="name" class="form-control form-control-sm" placeholder="Add KRA..." required></div>
-                        <div class="col-md-4"><textarea name="description" class="form-control form-control-sm" rows="1" placeholder="Description (For CFs)"></textarea></div>
-                        <div class="col-md-2"><input type="number" name="order" class="form-control form-control-sm" value="1"></div>
-                        <div class="col-md-2"><button type="submit" class="btn btn-sm btn-outline-success w-100">+ KRA</button></div>
+                        <div class="{% if category.is_critical_factor %}col-md-4{% else %}col-md-7{% endif %}">
+                            <input type="text" name="name" class="form-control form-control-sm" placeholder="Add KRA..." required>
+                        </div>
+                        
+                        <!-- ONLY SHOW DESCRIPTION IF THIS IS A CF CATEGORY -->
+                        {% if category.is_critical_factor %}
+                        <div class="col-md-4">
+                            <textarea name="description" class="form-control form-control-sm" rows="1" placeholder="Description / Guide for Rater"></textarea>
+                        </div>
+                        {% endif %}
+                        
+                        <div class="col-md-2">
+                            <input type="number" name="order" class="form-control form-control-sm" value="1">
+                        </div>
+                        <div class="col-md-2">
+                            <button type="submit" class="btn btn-sm btn-outline-success w-100">+ KRA</button>
+                        </div>
                     </form>
                 </div>
                 {% endfor %}

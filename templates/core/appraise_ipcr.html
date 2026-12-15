@@ -69,59 +69,64 @@
         </div>
     </div>
 
-    <!-- TABLE 2: Critical Factors (Only show if Staff and CF KRAs exist) -->
-    {% if ipcr.template.evaluation_type == 'Staff' %}
-    <div class="card shadow-sm mb-4">
-        <div class="card-header bg-warning text-dark">Critical Factors</div>
-        <div class="card-body p-0">
-            <table class="table table-bordered table-sm mb-0">
-                <thead class="table-light text-center">
-                    <tr>
-                        <th class="text-start">Critical Factor / Description</th>
-                        {% for col in all_columns %}
-                            {% if col.is_cf_column %}
-                                <th>{{ col.name }}</th>
-                            {% endif %}
-                        {% endfor %}
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for category in ipcr.template.categories.all %}
-                        {% if category.is_critical_factor %}
-                            {% for goal in category.goals.all %}
-                                {% for kra in goal.kras.all %}
-                                    {% for row in rows %}
-                                        {% if row.kra.id == kra.id %}
-                                            <tr>
-                                                <td class="text-start">
-                                                    <strong>{{ kra.name }}</strong>
-                                                    {% if kra.description %}
-                                                        <br><small class="text-muted">{{ kra.description }}</small>
-                                                    {% endif %}
-                                                </td>
-                                                {% for col in all_columns %}
-                                                    {% if col.is_cf_column %}
-                                                        <td>
-                                                            {% if col.data_type == 'Rating' %}
-                                                                <input type="number" name="row_{{ row.id }}_col_{{ col.id }}" class="form-control form-control-sm text-center" min="1" max="5" {% if col.is_required %}required{% endif %}>
-                                                            {% else %}
-                                                                <input type="text" name="row_{{ row.id }}_col_{{ col.id }}" class="form-control form-control-sm" {% if col.is_required %}required{% endif %}>
-                                                            {% endif %}
-                                                        </td>
-                                                    {% endif %}
-                                                {% endfor %}
-                                            </tr>
-                                        {% endif %}
-                                    {% endfor %}
-                                {% endfor %}
-                            {% endfor %}
+<!-- TABLE 2: Critical Factors (Only show if Staff and CF KRAs exist) -->
+{% if ipcr.template.evaluation_type == 'Staff' %}
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-warning text-dark">Critical Factors</div>
+    <div class="card-body p-0">
+        <table class="table table-bordered table-sm mb-0">
+            <thead class="table-light text-center">
+                <tr>
+                    <th class="text-start" width="50%">Critical Factor / Description</th>
+                    {% for col in all_columns %}
+                        {% if col.is_cf_column %}
+                            <th>{{ col.name }}</th>
                         {% endif %}
                     {% endfor %}
-                </tbody>
-            </table>
-        </div>
+                </tr>
+            </thead>
+            <tbody>
+                {% for category in ipcr.template.categories.all %}
+                    {% if category.is_critical_factor %}
+                        <!-- Loop through Goals (e.g., A. COURTESY) -->
+                        {% for goal in category.goals.all %}
+                            <tr class="table-secondary">
+                                <td colspan="100%"><strong>{{ goal.name }}</strong></td>
+                            </tr>
+                            <!-- Loop through KRAs (e.g., Polite and Kind) -->
+                            {% for kra in goal.kras.all %}
+                                {% for row in rows %}
+                                    {% if row.kra.id == kra.id %}
+                                        <tr>
+                                            <td class="text-start">
+                                                <strong>{{ kra.name }}</strong>
+                                                {% if kra.description %}
+                                                    <br><small class="text-muted">{{ kra.description }}</small>
+                                                {% endif %}
+                                            </td>
+                                            {% for col in all_columns %}
+                                                {% if col.is_cf_column %}
+                                                    <td>
+                                                        {% if col.data_type == 'Rating' %}
+                                                            <input type="number" name="row_{{ row.id }}_col_{{ col.id }}" class="form-control form-control-sm text-center" min="1" max="5" {% if col.is_required %}required{% endif %}>
+                                                        {% else %}
+                                                            <input type="text" name="row_{{ row.id }}_col_{{ col.id }}" class="form-control form-control-sm" {% if col.is_required %}required{% endif %}>
+                                                        {% endif %}
+                                                    </td>
+                                                {% endif %}
+                                            {% endfor %}
+                                        </tr>
+                                    {% endif %}
+                                {% endfor %}
+                            {% endfor %}
+                        {% endfor %}
+                    {% endif %}
+                {% endfor %}
+            </tbody>
+        </table>
     </div>
-    {% endif %}
+</div>
+{% endif %}
 
     <div class="card shadow-sm mb-4">
         <div class="card-body">
