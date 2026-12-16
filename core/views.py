@@ -699,17 +699,20 @@ def appraise_ipcr(request, ipcr_id):
             cat_kpi_count = 0
 
             for row in rows.filter(kra__goal__category=category):
-                rating_cols = [col.name for col in all_columns if col.is_rating_column]
-                row_scores = [
-                    float(row.dynamic_data.get(col_name, 0))
-                    for col_name in rating_cols
-                    if row.dynamic_data.get(col_name) and float(row.dynamic_data.get(col_name, 0)) > 0
+                rating_cols = [
+                    col.name for col in all_columns
+                    if col.is_rating_column and col.data_type == 'Rating'
                 ]
-
-                if row_scores:
-                    kpi_avg = sum(row_scores) / len(row_scores)
-                    cat_total_kpi_average += kpi_avg
-                    cat_kpi_count += 1
+                row_scores = []
+                for col_name in rating_cols:
+                    raw_val = row.dynamic_data.get(col_name)
+                    if raw_val is not None and str(raw_val).strip() != "":
+                        try:
+                            val_float = float(raw_val)
+                            if val_float > 0:
+                                row_scores.append(val_float)
+                        except (ValueError, TypeError):
+                            pass  # Ignore non-numeric data safely
 
             if cat_kpi_count > 0:
                 cat_average = cat_total_kpi_average / cat_kpi_count
