@@ -627,6 +627,9 @@ def prepare_accomplishment_submission(request, ipcr_id):
 @role_required('Rater', 'HRMO')
 def appraise_ipcr(request, ipcr_id):
     ipcr = get_object_or_404(IPCR, id=ipcr_id)
+
+    # Remove orphan rows whose KRA was deleted
+    ipcr.rows.filter(kra__isnull=True).delete()
     
     employee = request.user.employee
     if not request.user.is_superuser and employee not in [ipcr.target_approver, ipcr.assessed_by, ipcr.recommending_approver, ipcr.final_rater]:
@@ -786,12 +789,22 @@ def appraise_ipcr(request, ipcr_id):
             else:
                 adjectival = "Poor"
 
-        # Save all results
-        ipcr.mfo_score = round(total_weighted_mfo, 2)
-        ipcr.cf_score = round(cf_average, 2)
-        ipcr.plus_factor_score = round(pf_contribution, 2)
-        ipcr.final_rating = round(final_rating, 2)
-        ipcr.adjectival_rating = adjectival
+        # Save PF rating first (so helper can use it)
+        pf_rating_input = request.POST.get('plus_factor_rating', '').strip()
+        if ipcr.plus_factor_details and pf_rating_input:
+            ipcr.plus_factor_rating = float(pf_rating_input)
+        else:
+            ipcr.plus_factor_rating = None
+        ipcr.save()
+
+        # Compute math via shared helper
+        math_result = compute_ipcr_breakdown(ipcr)
+
+        ipcr.mfo_score = math_result['mfo_score']
+        ipcr.cf_score = math_result['cf_average']
+        ipcr.plus_factor_score = math_result['pf_contribution']
+        ipcr.final_rating = math_result['final_rating']
+        ipcr.adjectival_rating = math_result['adjectival']
         ipcr.status = 'Final Approved'
         ipcr.save()
 
