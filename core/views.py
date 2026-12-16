@@ -798,6 +798,15 @@ def appraise_ipcr(request, ipcr_id):
         )
         return redirect('core:rater_dashboard')
 
+    # THIS WAS MISSING! It handles the GET request to display the form.
+    context = {
+        'ipcr': ipcr,
+        'rows': rows,
+        'all_columns': all_columns,
+        'critical_factors': ipcr.template.critical_factors.all() if ipcr.template.evaluation_type == 'Staff' else [],
+    }
+    return render(request, 'core/appraise_ipcr.html', context)
+
 @login_required
 def prepare_submission(request, ipcr_id):
     ipcr = get_object_or_404(IPCR, id=ipcr_id, employee=request.user.employee)
