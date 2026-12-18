@@ -290,23 +290,31 @@ def my_ipcr(request):
                 return redirect(f"{request.path}?period={active_period.id}")
         else:
             template_form = TemplateSelectionForm(user_type=user_type)
-
-    # Sort strictly by Category, then Goal, then KRA (using ID as fallback)
-    rows = ipcr.rows.all().order_by(
+            
+    # Ratee should only see MFO rows
+    rows = ipcr.rows.filter(
+        kra__isnull=False,
+        kra__goal__category__is_critical_factor=False
+    ).order_by(
         'kra__goal__category__order', 'kra__goal__category__id',
         'kra__goal__order', 'kra__goal__id',
         'kra__order', 'kra__id'
     )
-    
+
+    # Ratee table should only show Ratee-input, non-CF columns
+    all_columns = []
+    if ipcr.template:
+        all_columns = ipcr.template.columns.filter(is_cf_column=False).order_by('order')
+
     context = {
         'ipcr': ipcr,
         'active_period': active_period,
-        'active_periods': active_periods, # Pass all active periods
+        'active_periods': active_periods,
         'is_target_phase': is_target_phase,
         'is_accomplishment_phase': is_accomplishment_phase,
         'template_form': template_form,
         'rows': rows,
-        'all_columns': ipcr.template.columns.all().order_by('order') if ipcr.template else [], # <-- FIXED
+        'all_columns': all_columns,
     }
     return render(request, 'core/my_ipcr.html', context)
 
@@ -430,6 +438,9 @@ def submit_target(request, ipcr_id):
 @login_required
 def delete_ipcr_row(request, row_id):
     row = get_object_or_404(IPCRRow, id=row_id, ipcr__employee=request.user.employee)
+    if row.kra and row.kra.goal.category.is_critical_factor:
+        messages.error(request, "Critical Factor rows cannot be deleted.")
+        return redirect(f"{reverse('core:my_ipcr')}?period={row.ipcr.rating_period.id}")
     if row.ipcr.status not in ['Draft', 'Returned']:
         messages.error(request, "You cannot delete targets after submission.")
     else:
@@ -446,6 +457,10 @@ def edit_ipcr_row(request, row_id):
     if ipcr.status not in ['Draft', 'Returned', 'Target Approved', 'Accomplishment Returned']:
         messages.error(request, "You cannot edit targets right now.")
         return redirect(f"{reverse('core:my_ipcr')}?period={ipcr.rating_period.id}")
+
+    if row.kra and row.kra.goal.category.is_critical_factor:
+        messages.error(request, "Critical Factor rows cannot be edited by the Ratee.")
+        return redirect(f"{reverse('core:my_ipcr')}?period={row.ipcr.rating_period.id}")
 
     # Dynamic column filtering
     if ipcr.status in ['Draft', 'Returned']:
@@ -524,9 +539,16 @@ def rater_dashboard(request):
 
 @role_required('Rater', 'HRMO')
 def review_targets(request, ipcr_id):
-    ipcr = get_object_or_404(IPCR, id=ipcr_id, target_approver=request.user.employee)
-    
-    # Only process POST actions if the IPCR is actually pending
+    ipcr = get_object_or_404(IPCR, id=ipcr_id)
+
+    employee = request.user.employee
+    if not request.user.is_superuser and employee not in [
+        ipcr.target_approver, ipcr.assessed_by,
+        ipcr.recommending_approver, ipcr.final_rater
+    ]:
+        messages.error(request, "You are not assigned to this IPCR.")
+        return redirect('core:rater_dashboard')
+
     if request.method == 'POST':
         if ipcr.status != 'Target Submitted':
             messages.warning(request, "This IPCR is no longer pending approval.")
@@ -537,26 +559,51 @@ def review_targets(request, ipcr_id):
             ipcr.status = 'Target Approved'
             ipcr.rater_comments = request.POST.get('rater_comments', '')
             ipcr.save()
-            messages.success(request, f"Targets for {ipcr.employee.user.get_full_name()} approved. Accomplishment Phase is now open for them.")
+            messages.success(
+                request,
+                f"Targets for {ipcr.employee.user.get_full_name()} approved. Accomplishment Phase is now open."
+            )
         elif action == 'return':
             ipcr.status = 'Returned'
             ipcr.rater_comments = request.POST.get('rater_comments', '')
             ipcr.save()
-            messages.warning(request, f"Targets for {ipcr.employee.user.get_full_name()} returned for revision.")
-        
+            messages.warning(
+                request,
+                f"Targets for {ipcr.employee.user.get_full_name()} returned for revision."
+            )
         return redirect('core:rater_dashboard')
-    
-    all_columns = ipcr.template.columns.all().order_by('order')
-    rows = ipcr.rows.all().order_by(
+
+    ipcr.rows.filter(kra__isnull=True).delete()
+
+    rows = ipcr.rows.filter(
+        kra__isnull=False,
+        kra__goal__category__is_critical_factor=False
+    ).order_by(
         'kra__goal__category__order', 'kra__goal__category__id',
         'kra__goal__order', 'kra__goal__id',
         'kra__order', 'kra__id'
     )
 
+    all_columns = ipcr.template.columns.all().order_by('order')
+    math_result = compute_ipcr_breakdown(ipcr)
+
+    cf_rows = ipcr.rows.filter(
+            kra__isnull=False,
+            kra__goal__category__is_critical_factor=True
+        ).order_by(
+            'kra__goal__category__order', 'kra__goal__category__id',
+            'kra__goal__order', 'kra__goal__id',
+            'kra__order', 'kra__id'
+        )
+
     context = {
         'ipcr': ipcr,
         'rows': rows,
-        'all_columns': all_columns
+        'all_columns': all_columns,
+        'breakdown': math_result['breakdown'],
+        'mfo_weighted': math_result['mfo_weighted'],
+        'cf_weighted': math_result['cf_weighted'],
+        'cf_rows': cf_rows,
     }
     return render(request, 'core/review_targets.html', context)
 
@@ -600,6 +647,25 @@ def prepare_accomplishment_submission(request, ipcr_id):
     employees = Employee.objects.filter(user__groups__name__in=['Rater', 'HRMO', 'Admin']).exclude(id=request.user.employee.id).distinct()
 
     if request.method == 'POST':
+        # Validate required Ratee fields before submitting
+        required_columns = ipcr.template.columns.filter(
+            input_by_role='Ratee',
+            phase_availability__in=['Accomplishment', 'Both'],
+            is_required=True
+        )
+        for row in ipcr.rows.filter(
+            kra__isnull=False,
+            kra__goal__category__is_critical_factor=False
+        ):
+            for col in required_columns:
+                val = row.dynamic_data.get(col.name)
+                if val is None or str(val).strip() == "":
+                    messages.error(
+                        request,
+                        f"Missing required field: '{col.name}' under KRA '{row.kra.name}'. Please fill it out before submitting."
+                    )
+                    return redirect(f"{reverse('core:my_ipcr')}?period={ipcr.rating_period.id}")
+
         # Save the assigned signatories
         ipcr.assessed_by = Employee.objects.get(id=request.POST.get('assessed_by')) if request.POST.get('assessed_by') else None
         ipcr.recommending_approver = Employee.objects.get(id=request.POST.get('recommending_approver')) if request.POST.get('recommending_approver') else None
@@ -627,12 +693,13 @@ def prepare_accomplishment_submission(request, ipcr_id):
 @role_required('Rater', 'HRMO')
 def appraise_ipcr(request, ipcr_id):
     ipcr = get_object_or_404(IPCR, id=ipcr_id)
-
-    # Remove orphan rows whose KRA was deleted
     ipcr.rows.filter(kra__isnull=True).delete()
-    
+
     employee = request.user.employee
-    if not request.user.is_superuser and employee not in [ipcr.target_approver, ipcr.assessed_by, ipcr.recommending_approver, ipcr.final_rater]:
+    if not request.user.is_superuser and employee not in [
+        ipcr.target_approver, ipcr.assessed_by,
+        ipcr.recommending_approver, ipcr.final_rater
+    ]:
         messages.error(request, "You are not assigned to appraise this IPCR.")
         return redirect('core:rater_dashboard')
 
@@ -640,18 +707,25 @@ def appraise_ipcr(request, ipcr_id):
         messages.warning(request, "This IPCR is not ready for appraisal.")
         return redirect('core:rater_dashboard')
 
-    # AUTO-CREATE CF ROWS so the Rater has something to score
+    # Auto-create CF rows for Staff so Rater can score them
     if ipcr.template.evaluation_type == 'Staff':
         cf_kras = TemplateKRA.objects.filter(
-            goal__category__template=ipcr.template, 
+            goal__category__template=ipcr.template,
             goal__category__is_critical_factor=True
         )
         for kra in cf_kras:
             IPCRRow.objects.get_or_create(ipcr=ipcr, kra=kra)
 
-    rows = ipcr.rows.all().order_by('kra__goal__category__order', 'kra__goal__order', 'kra__order')
+    rows = ipcr.rows.filter(kra__isnull=False).order_by(
+        'kra__goal__category__order', 'kra__goal__category__id',
+        'kra__goal__order', 'kra__goal__id',
+        'kra__order', 'kra__id'
+    )
     all_columns = ipcr.template.columns.all().order_by('order')
-    rater_columns = all_columns.filter(input_by_role='Rater', phase_availability__in=['Accomplishment', 'Both'])
+    rater_columns = all_columns.filter(
+        input_by_role='Rater',
+        phase_availability__in=['Accomplishment', 'Both']
+    )
 
     if request.method == 'POST':
         if ipcr.status == 'Final Approved':
@@ -659,7 +733,7 @@ def appraise_ipcr(request, ipcr_id):
             return redirect('core:rater_dashboard')
 
         action = request.POST.get('action')
-        
+
         if action == 'return':
             ipcr.status = 'Accomplishment Returned'
             ipcr.rater_comments = request.POST.get('rater_comments', '')
@@ -667,129 +741,17 @@ def appraise_ipcr(request, ipcr_id):
             messages.warning(request, "Accomplishments returned to the Ratee for revision.")
             return redirect('core:rater_dashboard')
 
-        # Process Appraisal
+        # Save Rater inputs
         for row in rows:
             dynamic_data = row.dynamic_data
             for col in rater_columns:
                 val = request.POST.get(f'row_{row.id}_col_{col.id}')
-                if val:
+                if val is not None and val != "":
                     dynamic_data[col.name] = val
             row.dynamic_data = dynamic_data
             row.save()
 
-        # --- THE ULTIMATE MATH ENGINE ---
-        total_weighted_mfo = 0
-        breakdown = []
-        cf_total = 0
-        cf_count = 0
-        employee_position = ipcr.employee.position
-
-        # Step 1-3: Loop through Categories, compute KPI avg, Category avg, and weighted MFO
-        for category in ipcr.template.categories.all():
-            is_cf_category = category.is_critical_factor
-
-            # Matrix lookup (Faculty) or Default fallback
-            matrix_weight = PositionCategoryWeight.objects.filter(
-                position=employee_position, category=category
-            ).first()
-            cat_weight = (
-                float(matrix_weight.weight_percentage)
-                if matrix_weight
-                else float(category.default_weight)
-            )
-
-            cat_total_kpi_average = 0
-            cat_kpi_count = 0
-
-            for row in rows.filter(kra__goal__category=category):
-                rating_cols = [
-                    col.name for col in all_columns
-                    if col.is_rating_column and col.data_type == 'Rating'
-                ]
-                row_scores = []
-                for col_name in rating_cols:
-                    raw_val = row.dynamic_data.get(col_name)
-                    if raw_val is not None and str(raw_val).strip() != "":
-                        try:
-                            val_float = float(raw_val)
-                            if val_float > 0:
-                                row_scores.append(val_float)
-                        except (ValueError, TypeError):
-                            pass  # Ignore non-numeric data safely
-
-            if cat_kpi_count > 0:
-                cat_average = cat_total_kpi_average / cat_kpi_count
-
-                if is_cf_category:
-                    cf_total += cat_average
-                    cf_count += 1
-                    breakdown.append({
-                        'category': category.name,
-                        'average': round(cat_average, 2),
-                        'weight': 0,
-                        'mfo_rating': 0,
-                        'is_cf': True
-                    })
-                else:
-                    mfo_rating = cat_average * (cat_weight / 100)
-                    total_weighted_mfo += mfo_rating
-                    breakdown.append({
-                        'category': category.name,
-                        'average': round(cat_average, 2),
-                        'weight': cat_weight,
-                        'mfo_rating': round(mfo_rating, 2),
-                        'is_cf': False
-                    })
-
-        cf_average = (cf_total / cf_count) if cf_count > 0 else 0
-
-        # Step 4: Plus Factor Contribution
-        pf_rating_input = request.POST.get('plus_factor_rating', '').strip()
-        if ipcr.plus_factor_details and pf_rating_input:
-            pf_rating = float(pf_rating_input)
-            ipcr.plus_factor_rating = pf_rating
-        else:
-            pf_rating = 0.0
-            ipcr.plus_factor_rating = None
-
-        pf_weight = float(ipcr.template.pf_weight_percentage) / 100
-        pf_contribution = pf_rating * pf_weight  # e.g., 4 * 0.05 = 0.20
-
-        # Step 5: Final Rating Computation
-        if ipcr.template.evaluation_type == 'Staff':
-            mfo_weight = float(ipcr.template.mfo_weight_percentage) / 100
-            cf_weight = float(ipcr.template.cf_weight_percentage) / 100
-            final_rating = (
-                (total_weighted_mfo * mfo_weight)
-                + (cf_average * cf_weight)
-                + pf_contribution
-            )
-        else:
-            # Faculty: total_weighted_mfo already reflects Matrix weights
-            final_rating = total_weighted_mfo + pf_contribution
-
-        # Step 6: Adjectival Rating (sort descending by max_score to handle >5.0)
-        adjectival = "No Rating"
-        matrices = list(ipcr.template.adjectival_ratings.all().order_by('-max_score'))
-        for matrix in matrices:
-            if final_rating >= float(matrix.min_score):
-                adjectival = matrix.label
-                break
-
-        # Fallback if no matrix or no match
-        if adjectival == "No Rating":
-            if final_rating >= 4.5:
-                adjectival = "Outstanding"
-            elif final_rating >= 3.5:
-                adjectival = "Very Satisfactory"
-            elif final_rating >= 2.5:
-                adjectival = "Satisfactory"
-            elif final_rating >= 1.5:
-                adjectival = "Unsatisfactory"
-            else:
-                adjectival = "Poor"
-
-        # Save PF rating first (so helper can use it)
+        # Save PF rating
         pf_rating_input = request.POST.get('plus_factor_rating', '').strip()
         if ipcr.plus_factor_details and pf_rating_input:
             ipcr.plus_factor_rating = float(pf_rating_input)
@@ -797,7 +759,7 @@ def appraise_ipcr(request, ipcr_id):
             ipcr.plus_factor_rating = None
         ipcr.save()
 
-        # Compute math via shared helper
+        # Shared math helper
         math_result = compute_ipcr_breakdown(ipcr)
 
         ipcr.mfo_score = math_result['mfo_score']
@@ -814,12 +776,10 @@ def appraise_ipcr(request, ipcr_id):
         )
         return redirect('core:rater_dashboard')
 
-    # THIS WAS MISSING! It handles the GET request to display the form.
     context = {
         'ipcr': ipcr,
         'rows': rows,
         'all_columns': all_columns,
-        'critical_factors': ipcr.template.critical_factors.all() if ipcr.template.evaluation_type == 'Staff' else [],
     }
     return render(request, 'core/appraise_ipcr.html', context)
 
@@ -864,3 +824,147 @@ def update_template_weights(request, template_id):
         template.save()
         messages.success(request, "Template weights updated.")
     return redirect('core:template_detail', template_id=template.id)
+
+def compute_ipcr_breakdown(ipcr):
+    """
+    Shared math helper. Returns dict with breakdown, weighted scores, final rating, adjectival.
+    - Faculty: uses Position Matrix ONLY if it covers all MFO categories and totals 100%; else default weights.
+    - Staff: uses default weights for MFO categories (sum 100%), CF average, and dynamic MFO/CF/PF weights.
+    """
+    rows = ipcr.rows.filter(kra__isnull=False).order_by(
+        'kra__goal__category__order', 'kra__goal__category__id',
+        'kra__goal__order', 'kra__goal__id',
+        'kra__order', 'kra__id'
+    )
+    all_columns = ipcr.template.columns.all().order_by('order')
+    employee_position = ipcr.employee.position if ipcr.employee else None
+    all_categories = list(ipcr.template.categories.all().order_by('order'))
+    mfo_categories = [c for c in all_categories if not c.is_critical_factor]
+
+    # Determine if Position Matrix is valid for this Faculty employee
+    use_matrix = False
+    if ipcr.template.evaluation_type == 'Faculty' and employee_position and mfo_categories:
+        mws = PositionCategoryWeight.objects.filter(
+            position=employee_position, category__in=mfo_categories
+        )
+        if mws.count() == len(mfo_categories):
+            total = sum(float(mw.weight_percentage) for mw in mws)
+            if abs(total - 100.0) < 0.01:
+                use_matrix = True
+
+    total_weighted_mfo = 0
+    breakdown = []
+    cf_total = 0
+    cf_count = 0
+
+    for category in all_categories:
+        is_cf = category.is_critical_factor
+
+        if use_matrix and not is_cf:
+            mw = PositionCategoryWeight.objects.filter(
+                position=employee_position, category=category
+            ).first()
+            cat_weight = float(mw.weight_percentage) if mw else float(category.default_weight)
+        else:
+            cat_weight = float(category.default_weight)
+
+        # Which columns count as ratings for this category
+        if is_cf:
+            rating_cols = [
+                col.name for col in all_columns
+                if col.is_cf_column and col.data_type == 'Rating'
+            ]
+        else:
+            rating_cols = [
+                col.name for col in all_columns
+                if (not col.is_cf_column) and col.is_rating_column and col.data_type == 'Rating'
+            ]
+
+        cat_total_kpi_average = 0
+        cat_kpi_count = 0
+
+        for row in rows.filter(kra__goal__category=category):
+            row_scores = []
+            for col_name in rating_cols:
+                raw_val = row.dynamic_data.get(col_name)
+                if raw_val is not None and str(raw_val).strip() != "":
+                    try:
+                        val_float = float(raw_val)
+                        if val_float > 0:
+                            row_scores.append(val_float)
+                    except (ValueError, TypeError):
+                        pass
+
+            if row_scores:
+                kpi_avg = sum(row_scores) / len(row_scores)
+                cat_total_kpi_average += kpi_avg
+                cat_kpi_count += 1
+
+                if cat_kpi_count > 0:
+                    cat_average = round(cat_total_kpi_average / cat_kpi_count, 2)
+
+            if is_cf:
+                cf_total += cat_average
+                cf_count += 1
+                breakdown.append({
+                    'category': category.name,
+                    'average': cat_average,
+                    'weight': 0,
+                    'mfo_rating': 0,
+                    'is_cf': True,
+                })
+            else:
+                mfo_rating = round(cat_average * (cat_weight / 100), 2)
+                total_weighted_mfo += mfo_rating
+                breakdown.append({
+                    'category': category.name,
+                    'average': cat_average,
+                    'weight': cat_weight,
+                    'mfo_rating': mfo_rating,
+                    'is_cf': False,
+                })
+
+    cf_average = round(cf_total / cf_count, 2) if cf_count > 0 else 0
+
+    pf_rating = float(ipcr.plus_factor_rating) if ipcr.plus_factor_rating is not None else 0.0
+    pf_weight = float(ipcr.template.pf_weight_percentage) / 100
+    pf_contribution = pf_rating * pf_weight
+
+    if ipcr.template.evaluation_type == 'Staff':
+        mfo_weight = float(ipcr.template.mfo_weight_percentage) / 100
+        cf_weight = float(ipcr.template.cf_weight_percentage) / 100
+        mfo_weighted = round(total_weighted_mfo * mfo_weight, 2)
+        cf_weighted = round(cf_average * cf_weight, 2)
+        final_rating = round(mfo_weighted + cf_weighted + pf_contribution, 2)
+    else:
+        mfo_weighted = round(total_weighted_mfo, 2)
+        cf_weighted = 0
+        final_rating = round(total_weighted_mfo + pf_contribution, 2)
+
+    adjectival = "No Rating"
+    for matrix in ipcr.template.adjectival_ratings.all().order_by('-max_score'):
+        if final_rating >= float(matrix.min_score):
+            adjectival = matrix.label
+            break
+    if adjectival == "No Rating":
+        if final_rating >= 4.5:
+            adjectival = "Outstanding"
+        elif final_rating >= 3.5:
+            adjectival = "Very Satisfactory"
+        elif final_rating >= 2.5:
+            adjectival = "Satisfactory"
+        elif final_rating >= 1.5:
+            adjectival = "Unsatisfactory"
+        else:
+            adjectival = "Poor"
+
+    return {
+        'mfo_score': round(total_weighted_mfo, 2),
+        'mfo_weighted': round(mfo_weighted, 2),
+        'cf_average': round(cf_average, 2),
+        'cf_weighted': round(cf_weighted, 2),
+        'pf_contribution': round(pf_contribution, 2),
+        'final_rating': round(final_rating, 2),
+        'adjectival': adjectival,
+        'breakdown': breakdown,
+    }

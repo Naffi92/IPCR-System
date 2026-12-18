@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load custom_filters %}
-{% block title %}Review Targets{% endblock %}
+{% block title %}Review IPCR{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center mb-4">
@@ -12,142 +12,177 @@
     <div class="card-body">
         <p><strong>Rating Period:</strong> {{ ipcr.rating_period.name }}</p>
         <p><strong>Status:</strong> <span class="badge bg-primary">{{ ipcr.status }}</span></p>
-        
         {% if ipcr.final_rating %}
-            <div class="alert alert-success mt-3">
-                <h4 class="mb-0"><strong>Final Rating: {{ ipcr.final_rating }} / 5.00</strong></h4>
+            <div class="alert alert-success mt-2">
+                <h4 class="mb-0">Final Rating: {{ ipcr.final_rating }} / 5.00</h4>
             </div>
         {% endif %}
-        
         {% if ipcr.rater_comments %}
-            <div class="alert alert-info mt-2"><strong>Your Previous Comments:</strong><br>{{ ipcr.rater_comments }}</div>
+            <div class="alert alert-info mt-2">
+                <strong>Your Previous Comments:</strong><br>{{ ipcr.rater_comments }}
+            </div>
         {% endif %}
     </div>
 </div>
 
+<!-- MFO TABLE (Grouped) -->
 <div class="card shadow-sm mb-4">
-    <div class="card-header bg-dark text-white">Submitted Targets & Accomplishments</div>
-    <!-- Math Breakdown Display -->
-    {% if ipcr.status == 'Final Approved' %}
-    <div class="card shadow-sm mb-4">
-        <div class="card-header bg-success text-white">Computation Breakdown</div>
-        <div class="card-body">
-            <table class="table table-bordered text-center align-middle">
-                <thead class="table-light">
-                    <tr>
-                        <th class="text-start">Category</th>
-                        <th>Average (A)</th>
-                        <th>Percentage Allocation</th>
-                        <th>MFO Rating</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for item in breakdown %}
-                        {% if not item.is_cf %}
-                        <tr>
-                            <td class="text-start fw-bold">{{ item.category }}</td>
-                            <td>{{ item.average }}</td>
-                            <td>{{ item.weight }}%</td>
-                            <td>{{ item.mfo_rating }}</td>
-                        </tr>
-                        {% endif %}
-                    {% endfor %}
-                </tbody>
-                <tfoot>
-                    <tr>
-                        <td colspan="3" class="text-end"><strong>MFO Total:</strong></td>
-                        <td><strong>{{ ipcr.mfo_score }}</strong></td>
-                    </tr>
-                    {% if ipcr.template.evaluation_type == 'Staff' %}
-                    <tr>
-                        <td colspan="3" class="text-end"><strong>MFO Total ({{ ipcr.template.mfo_weight_percentage }}%):</strong></td>
-                        <td><strong>{{ mfo_weighted }}</strong></td>
-                    </tr>
-                    <tr>
-                        <td colspan="3" class="text-end"><strong>CF Average:</strong></td>
-                        <td><strong>{{ ipcr.cf_score }}</strong></td>
-                    </tr>
-                    <tr>
-                        <td colspan="3" class="text-end"><strong>CF ({{ ipcr.template.cf_weight_percentage }}%):</strong></td>
-                        <td><strong>{{ cf_weighted }}</strong></td>
-                    </tr>
-                    {% endif %}
-                    <tr>
-                        <td colspan="3" class="text-end"><strong>Plus Factor ({{ ipcr.template.pf_weight_percentage }}%):</strong></td>
-                        <td><strong>+ {{ ipcr.plus_factor_score }}</strong></td>
-                    </tr>
-                    <tr class="table-dark">
-                        <td colspan="3" class="text-end"><strong>FINAL RATING:</strong></td>
-                        <td><strong>{{ ipcr.final_rating }}</strong></td>
-                    </tr>
-                    <tr class="table-info">
-                        <td colspan="3" class="text-end"><strong>Adjectival Rating:</strong></td>
-                        <td><strong>{{ ipcr.adjectival_rating }}</strong></td>
-                    </tr>
-                </tfoot>
-            </table>
-        </div>
-    </div>
-    {% endif %}
+    <div class="card-header bg-dark text-white">MFO / Targets</div>
     <div class="card-body p-0">
         <table class="table table-bordered table-sm mb-0">
             <thead class="table-light text-center">
                 <tr>
-                    <th width="5%">#</th>
                     {% for col in all_columns %}
-                        <th>{{ col.name }}</th>
+                        {% if not col.is_cf_column %}<th>{{ col.name }}</th>{% endif %}
                     {% endfor %}
                 </tr>
             </thead>
             <tbody>
                 {% regroup rows by kra.goal.category as category_list %}
                 {% for category in category_list %}
-                    <tr class="table-dark">
-                        <td colspan="100%"><strong>CATEGORY: {{ category.grouper.name }}</strong></td>
-                    </tr>
-                    {% regroup category.list by kra.goal as goal_list %}
-                    {% for goal in goal_list %}
-                        <tr class="table-secondary">
-                            <td colspan="100%"><strong>Goal: {{ goal.grouper.name }}</strong></td>
-                        </tr>
-                        {% regroup goal.list by kra as kra_list %}
-                        {% for kra in kra_list %}
-                            <tr class="table-info">
-                                <td colspan="100%"><strong>KRA: {{ kra.grouper.name }}</strong></td>
-                            </tr>
-                            {% for row in kra.list %}
-                                <tr>
-                                    <td class="text-center">{{ forloop.counter }}</td>
-                                    {% for col in all_columns %}
-                                        <td>
-                                            {% with val=row.dynamic_data|default_if_none:'' %}
-                                                {{ val|get_item:col.name|default:"-" }}
-                                            {% endwith %}
-                                        </td>
-                                    {% endfor %}
-                                    <td class="text-center fw-bold">
-                                        {% with rating_cols=all_columns %}
-                                            <!-- We will calculate it visually here -->
-                                            {% for col in all_columns %}
-                                                {% if col.is_rating_column %}
-                                                    <!-- Just a display placeholder, the actual math is in the breakdown -->
-                                                {% endif %}
-                                            {% endfor %}
-                                            {% if row.dynamic_data %}
-                                                <!-- This requires a custom filter or simple python, but for now we show the average from the breakdown -->
-                                                -
+                    {% if not category.grouper.is_critical_factor %}
+                        <tr class="table-dark"><td colspan="100%"><strong>CATEGORY: {{ category.grouper.name }}</strong></td></tr>
+                        {% regroup category.list by kra.goal as goal_list %}
+                        {% for goal in goal_list %}
+                            <tr class="table-secondary"><td colspan="100%"><strong>Goal: {{ goal.grouper.name }}</strong></td></tr>
+                            {% regroup goal.list by kra as kra_list %}
+                            {% for kra in kra_list %}
+                                <tr class="table-info"><td colspan="100%"><strong>KRA: {{ kra.grouper.name }}</strong></td></tr>
+                                {% for row in kra.list %}
+                                    <tr>
+                                        {% for col in all_columns %}
+                                            {% if not col.is_cf_column %}
+                                                <td>
+                                                    {% with val=row.dynamic_data|default_if_none:'' %}
+                                                        {{ val|get_item:col.name|default:"-" }}
+                                                    {% endwith %}
+                                                </td>
                                             {% endif %}
-                                        {% endwith %}
-                                    </td>
-                                </tr>
+                                        {% endfor %}
+                                    </tr>
+                                {% endfor %}
                             {% endfor %}
                         {% endfor %}
-                    {% endfor %}
+                    {% endif %}
                 {% endfor %}
             </tbody>
         </table>
     </div>
 </div>
+
+<!-- CF TABLE (Staff & Final Approved only) -->
+{% if ipcr.template.evaluation_type == 'Staff' and ipcr.status == 'Final Approved' %}
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-warning text-dark">Critical Factors</div>
+    <div class="card-body p-0">
+        <table class="table table-bordered table-sm mb-0">
+            <thead class="table-light text-center">
+                <tr>
+                    <th class="text-start" width="50%">Critical Factor / Description</th>
+                    {% for col in all_columns %}
+                        {% if col.is_cf_column %}<th>{{ col.name }}</th>{% endif %}
+                    {% endfor %}
+                </tr>
+            </thead>
+            <tbody>
+                {% regroup cf_rows by kra.goal.category as category_list %}
+                {% for category in category_list %}
+                    {% if category.grouper.is_critical_factor %}
+                        {% regroup category.list by kra.goal as goal_list %}
+                        {% for goal in goal_list %}
+                            <tr class="table-secondary"><td colspan="100%"><strong>{{ goal.grouper.name }}</strong></td></tr>
+                            {% regroup goal.list by kra as kra_list %}
+                            {% for kra in kra_list %}
+                                <tr class="table-info"><td colspan="100%"><strong>{{ kra.grouper.name }}</strong></td></tr>
+                                {% for row in kra.list %}
+                                    <tr>
+                                        <td class="text-start">
+                                            <strong>{{ row.kra.name }}</strong>
+                                            {% if row.kra.description %}<br><small class="text-muted">{{ row.kra.description }}</small>{% endif %}
+                                        </td>
+                                        {% for col in all_columns %}
+                                            {% if col.is_cf_column %}
+                                                <td>
+                                                    {% with val=row.dynamic_data|default_if_none:'' %}
+                                                        {{ val|get_item:col.name|default:"-" }}
+                                                    {% endwith %}
+                                                </td>
+                                            {% endif %}
+                                        {% endfor %}
+                                    </tr>
+                                {% endfor %}
+                            {% endfor %}
+                        {% endfor %}
+                    {% endif %}
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+
+<!-- Computation Breakdown -->
+{% if ipcr.status == 'Final Approved' %}
+<div class="card shadow-sm mb-4">
+    <div class="card-header bg-success text-white">Computation Breakdown</div>
+    <div class="card-body">
+        <table class="table table-bordered text-center align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th class="text-start">Category</th>
+                    <th>Average (A)</th>
+                    <th>Percentage Allocation</th>
+                    <th>MFO Rating</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for item in breakdown %}
+                    {% if not item.is_cf %}
+                    <tr>
+                        <td class="text-start fw-bold">{{ item.category }}</td>
+                        <td>{{ item.average }}</td>
+                        <td>{{ item.weight }}%</td>
+                        <td>{{ item.mfo_rating }}</td>
+                    </tr>
+                    {% endif %}
+                {% endfor %}
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="3" class="text-end"><strong>MFO Total:</strong></td>
+                    <td><strong>{{ ipcr.mfo_score }}</strong></td>
+                </tr>
+                {% if ipcr.template.evaluation_type == 'Staff' %}
+                <tr>
+                    <td colspan="3" class="text-end"><strong>MFO Total ({{ ipcr.template.mfo_weight_percentage }}%):</strong></td>
+                    <td><strong>{{ mfo_weighted }}</strong></td>
+                </tr>
+                <tr>
+                    <td colspan="3" class="text-end"><strong>CF Average:</strong></td>
+                    <td><strong>{{ ipcr.cf_score }}</strong></td>
+                </tr>
+                <tr>
+                    <td colspan="3" class="text-end"><strong>CF ({{ ipcr.template.cf_weight_percentage }}%):</strong></td>
+                    <td><strong>{{ cf_weighted }}</strong></td>
+                </tr>
+                {% endif %}
+                <tr>
+                    <td colspan="3" class="text-end"><strong>Plus Factor ({{ ipcr.template.pf_weight_percentage }}%):</strong></td>
+                    <td><strong>+ {{ ipcr.plus_factor_score }}</strong></td>
+                </tr>
+                <tr class="table-dark">
+                    <td colspan="3" class="text-end"><strong>FINAL RATING:</strong></td>
+                    <td><strong>{{ ipcr.final_rating }}</strong></td>
+                </tr>
+                <tr class="table-info">
+                    <td colspan="3" class="text-end"><strong>Adjectival Rating:</strong></td>
+                    <td><strong>{{ ipcr.adjectival_rating }}</strong></td>
+                </tr>
+            </tfoot>
+        </table>
+    </div>
+</div>
+{% endif %}
 
 {% if ipcr.status == 'Target Submitted' %}
 <div class="card shadow-sm">
@@ -155,29 +190,20 @@
         <form method="post" id="approvalForm">
             {% csrf_token %}
             <button type="submit" name="action" value="approve" class="btn btn-success btn-lg me-3" onclick="return confirm('Approve these targets?');">Approve Targets</button>
-            <button type="button" class="btn btn-danger btn-lg" data-bs-toggle="modal" data-bs-target="#returnModal">
-                Return for Revision
-            </button>
+            <button type="button" class="btn btn-danger btn-lg" data-bs-toggle="modal" data-bs-target="#returnModal">Return for Revision</button>
         </form>
     </div>
 </div>
-{% else %}
-<div class="alert alert-secondary text-center">
-    <strong>Read-Only Mode:</strong> This IPCR is currently in the <strong>{{ ipcr.status }}</strong> state. No actions can be taken here.
-</div>
-{% endif %}
 
-<!-- Return Modal (Same as before) -->
 <div class="modal fade" id="returnModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header bg-danger text-white">
                 <h5 class="modal-title">Return for Revision</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-                <p>Provide a reason:</p>
-                <textarea id="returnComments" class="form-control" rows="4" required></textarea>
+                <textarea id="returnComments" class="form-control" rows="4" required placeholder="Reason..."></textarea>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
@@ -188,19 +214,18 @@
 </div>
 
 <script>
-    function submitReturn() {
-        const comments = document.getElementById('returnComments').value;
-        if (!comments.trim()) { alert('Provide a reason.'); return; }
-        
-        const form = document.getElementById('approvalForm');
-        const actionInput = document.createElement('input');
-        actionInput.type = 'hidden'; actionInput.name = 'action'; actionInput.value = 'return';
-        const commentInput = document.createElement('input');
-        commentInput.type = 'hidden'; commentInput.name = 'rater_comments'; commentInput.value = comments;
-        
-        form.appendChild(actionInput);
-        form.appendChild(commentInput);
-        form.submit();
-    }
+function submitReturn() {
+    const comments = document.getElementById('returnComments').value;
+    if (!comments.trim()) { alert('Provide a reason.'); return; }
+    const form = document.getElementById('approvalForm');
+    const a = document.createElement('input'); a.type='hidden'; a.name='action'; a.value='return';
+    const c = document.createElement('input'); c.type='hidden'; c.name='rater_comments'; c.value=comments;
+    form.appendChild(a); form.appendChild(c); form.submit();
+}
 </script>
+{% else %}
+<div class="alert alert-secondary text-center">
+    <strong>Read-Only Mode:</strong> This IPCR is currently in the <strong>{{ ipcr.status }}</strong> state.
+</div>
+{% endif %}
 {% endblock %}
